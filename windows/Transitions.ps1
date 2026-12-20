@@ -32,6 +32,24 @@ function Get-CidDesktop {
     if($desktop.Count -gt 1){throw 'Unexpected desktop count'}
     return $desktop[0]
 }
+# Keep the actual device grant when callers omit a hardware switch. A CPU-only
+# installation (including a failed NVENC attempt) must never silently gain a GPU.
+function Resolve-CidCpuMode {
+    param([object[]]$Stack,[switch]$Cpu,[switch]$Gpu)
+    if($Cpu -and $Gpu){throw 'Choose either -Cpu or -Gpu'}
+    if($Cpu){return $true}
+    if($Gpu){return $false}
+    $current=@($Stack | Where-Object Name -ceq '/claude-in-docker-desktop-1')
+    if($current.Count -gt 1){throw 'Unexpected desktop count'}
+    if($current.Count -eq 1){return !$current[0].HostConfig.DeviceRequests}
+    $saved=Get-CidActiveState
+    $first="$root\local\system\initial.dpapi"
+    if(!$saved -and [IO.File]::Exists($first)){$saved=Read-CidRecord $first 'initial'}
+    if($saved){return ($saved.cpu -isnot [bool] -or $saved.cpu)}
+    # Only a genuinely new installation may try a GPU by default. Old records
+    # without a device choice and incomplete installations recover on CPU.
+    return ($Stack.Count -gt 0 -or [IO.File]::Exists("$root\local\installed") -or [IO.File]::Exists("$root\local\setup.pending"))
+}
 function Assert-CidSource($Desk){
     if(!$Desk -or $Desk.Id -cnotmatch '^[0-9a-f]{64}$'){throw 'Current desktop missing. Use a verified recovery point.'}
     if($Desk.Image -cne (Get-CidExpectedDesktopImage)){throw 'Desktop does not match the selected image'}
@@ -262,6 +280,7 @@ function Start-CidStack([string]$Mode,[bool]$Cpu=$false){
     Assert-CidReady
     Assert-CidRelayPolicy -Required:($Mode -eq 'remote')
     $desk=Get-CidDesktop
+    if(!$PSBoundParameters.ContainsKey('Cpu')){$Cpu=Resolve-CidCpuMode -Stack @($desk)}
     $active=Get-CidActiveState
     $first="$root\local\system\initial.dpapi"
     if(!$desk){
@@ -271,7 +290,7 @@ function Start-CidStack([string]$Mode,[bool]$Cpu=$false){
         if(!$boot -or $boot.State.Health.Status -ne 'healthy'){throw 'Cannot record first installation'}
         Initialize-CidStorage
         $cpuBoot=!$boot.HostConfig.DeviceRequests
-        $record=[ordered]@{container=$boot.Id;mode=$Mode;token=(Get-CidPlanToken $Mode $cpuBoot);base=$boot.Image}
+        $record=[ordered]@{container=$boot.Id;mode=$Mode;cpu=$cpuBoot;token=(Get-CidPlanToken $Mode $cpuBoot);base=$boot.Image}
         Save-CidRecord $first 'initial' $record
         return
     }

@@ -23,6 +23,7 @@ Run these commands from the installation directory. `check` performs external co
 .\cid.cmd system status
 ```
 
+- Normal starts and upgrades keep the existing CPU/GPU allocation. Save your work before switching with `.\cid.cmd start -Cpu` or `.\cid.cmd start -Gpu`. Enabling GPU access exposes the device to desktop applications.
 - **F11** toggles fullscreen. **Ctrl+Alt+Home** opens the local console. Use the left sidebar for display, input and transfers. Copy and paste use **Ctrl+C/V** or **Ctrl+Shift+C/V** in terminals.
 - Keep projects in `/workspace`. The persistent exchange folder is `/workspace/Transfer`. The Windows client can transfer text, PNG images and small files on user action. Browser downloads require a click.
 - New installations disable passwordless sudo. [Enabling it](control.md#容器内管理权限) gives every process running as the desktop user administrative access to that container. Windows SSH and public relay modes cannot be active together.

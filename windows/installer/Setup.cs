@@ -182,13 +182,21 @@ sealed class Setup : Form {
     hint.Text=text+"\r\n无需输入 Claude 账号或密码，可以最小化此窗口。";
   }
   void Progress(int n,string msg){
-    entry.Visible=false;tracker.Visible=true;progress.Value=Math.Max(0,Math.Min(8,n));
+    entry.Visible=false;tracker.Visible=true;
+    // Suppress the native animation that can lag behind a completed step.
+    int step=Math.Max(0,Math.Min(8,n));
+    if(progress.Value<step){
+      if(step==8)progress.Maximum=9;
+      progress.Value=step+1;
+    }
+    progress.Value=step;
+    if(progress.Maximum!=8)progress.Maximum=8;
     heading.Text=n==8?"安装完成":"正在准备桌面";
     sub.Text=n==8?"可以从 Windows 桌面快捷方式打开 CǐD。":"首次构建需要下载软件包，可以最小化窗口，完成前请勿关闭 Docker。";
     stepTitle.Text=(n>=1 && n<=7?n+" / 8    ":"")+msg;
     for(int j=0;j<4;j++)phases[j].ForeColor=n>j*2?Blue:Hint;
-    detail.Text=n==8?"工作文件保存在 /workspace。使用左侧栏手动传输文件或文字。\r\n在画面设置中可以切换中文输入模式。":"安装目录\r\n"+Root;
-    hint.Text=n==8?"首次启动 Chrome 前，可在桌面上的 CǐD 控制台中启用密钥环自动解锁。也可以保留手动设置。":"安装期间无须提供 Claude 账号或登录密码。";
+    detail.Text=n==8?"工作文件保存在 /workspace。按 Ctrl+C / Ctrl+V 传输文字、截图和小文件。\r\n大文件请使用左侧栏。中文输入模式可在画面设置中切换。":"安装目录\r\n"+Root;
+    hint.Text=n==8?"首次打开 Chrome 前，可在 CǐD 控制台选择密钥环自动解锁。":"安装期间无须提供 Claude 账号或登录密码。";
     ShowElapsed();
   }
   void Finish(int code){

@@ -11,11 +11,11 @@
 | 访问网络 | TCP 与 UDP DNS、HTTP/1.1、HTTP/2、HTTP/3、TLS 1.3、GitHub SSH 与 STUN。可比较出口的测试结果一致。阻断 Docker DNS、私网回指、元数据、宿主代理、直接 DoT 和 IPv6 | [network](../tests/network.py)、[Test-FailClosed](../tests/Test-FailClosed.ps1) |
 | DNS 故障 | 默认线路一轮、Quad9 连续三轮。主 DoH 失败时备用可用，两条都失败时未缓存查询失败。测试时仍能经专用出口访问给定 IP 的 HTTPS | [Test-DNSFailover](../tests/Test-DNSFailover.ps1) |
 | 桌面和编码 | CPU x264、NVIDIA NVENC H.264 4:4:4 均收到视频帧。验证分辨率切换、小屏布局、175% 与 200% 缩放、深浅色按钮和 Claude 窗口适配 | [Test-Stream](../tests/Test-Stream.ps1)、[Test-Controls](../tests/Test-Controls.ps1)、[Test-ClaudeWindow](../tests/Test-ClaudeWindow.ps1) |
-| 输入与交互 | 浏览器模拟输入法组合、取消、重复、确认后立即回车、长中文和英文，核对容器内 Chrome 实收文本。密码框、超长输入和无连接提交受限。实际点击侧栏切换主题与缩放 | [browser-ime](../tests/browser-ime.cjs)、[input-focus](../tests/input-focus.py)、[sidebar](../tests/sidebar.cjs) |
+| 输入与交互 | 浏览器模拟输入法组合、取消、重复、确认后立即回车、长中文和英文，核对容器内 Chrome 实收文本。密码框、超长输入和无连接提交受限。实际点击侧栏切换主题与缩放。在独立 WebView2 测试窗口验证进入与退出全屏、F11、Ctrl+Alt+Home、Alt+空格，来宾桌面未收到这些快捷键 | [browser-ime](../tests/browser-ime.cjs)、[input-focus](../tests/input-focus.py)、[sidebar](../tests/sidebar.cjs) |
 | 剪贴板与文件 | 合成 UTF-8 文本、PNG 像素和小文件摘要往返。独立 TLS 中转测试通过。手动侧栏上传下载超过 65 MiB、中文名和目录压缩包，复用下载令牌和越界符号链接被拒绝 | [Test-Clipboard](../tests/Test-Clipboard.ps1)、[Test-RelayClipboard](../tests/Test-RelayClipboard.ps1)、[transfer](../tests/transfer.py) |
 | 权限与工具 | 新装标准账户 UID 1000、有效和边界 capability 集为空、禁止提权。单独启用管理模式后，可用 sudo 和 APT 安装 hello，仍无网络管理等能力。验证 Git、C++、Python、npm 和文件编辑 | [Test-Admin](../tests/Test-Admin.ps1)、[Test-Workbench](../tests/Test-Workbench.ps1) |
 | 浏览器和密钥环 | Chrome 已占用配置保护、遗留锁处理与正常重启。独立测试密钥环重启后受锁，Windows 托管解锁并找回合成条目 | [Test-ChromeProfile](../tests/Test-ChromeProfile.ps1)、[Test-Keyring](../tests/Test-Keyring.ps1) |
-| 系统恢复 | 1.5.0 到 1.5.1 的隔离演练通过 18 项检查。涵盖原容器重启、固定备份、同版重建、试迁移、正式切换、软件和配置权限、系统回退保留新工作、整对新卷恢复、降权、缺失容器重建和事务提交 | [Test-Lifecycle](../tests/Test-Lifecycle.ps1)、[Test-Persistence](../tests/Test-Persistence.ps1)、[Test-StateFailures](../tests/Test-StateFailures.ps1) |
+| 系统恢复 | 1.5.0 到 1.5.1 的隔离演练包含 20 项检查，其中两项专门验证升级和丢失容器恢复后继续维持仅 CPU 分配。其余涵盖原容器重启、固定备份、同版重建、试迁移、正式切换、软件和配置权限、系统回退保留新工作、整对新卷恢复、降权、缺失容器重建和事务提交 | [Test-Lifecycle](../tests/Test-Lifecycle.ps1)、[Test-Persistence](../tests/Test-Persistence.ps1)、[Test-StateFailures](../tests/Test-StateFailures.ps1) |
 | 中转与模式 | 拒绝缺失、重复和冲突的配置。使用合成证书与测试域名检查服务端包的内容，验证本机、远程和 SSH 三种模式的启动限制。已配对的网关另测中转域名及端口阻断 | [Test-RelayProfile](../tests/Test-RelayProfile.ps1)、[test_relay](../tests/test_relay.py)、[Test-Installer](../tests/Test-Installer.ps1) |
 
 ## 如何解读

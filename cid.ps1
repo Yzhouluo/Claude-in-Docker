@@ -3,10 +3,11 @@
 param(
  [ValidateSet('help','status','doctor','check','init','node','build','start','stop','open','console','credentials','apps','backup','restore','rollback','hostrun','remote','display','migrate','system')]
  [string]$Action='status',[string]$Verb='',[string]$Value='',
- [switch]$Cpu,[switch]$OfflineIndex,[switch]$Apply,[string]$NodeFile,[string]$NodeIP,[string]$Proxy=$env:CID_FETCH_PROXY,
+ [switch]$Cpu,[switch]$Gpu,[switch]$OfflineIndex,[switch]$Apply,[string]$NodeFile,[string]$NodeIP,[string]$Proxy=$env:CID_FETCH_PROXY,
  [ValidateSet('Cloudflare','Quad9')][string]$BackupDNS='Cloudflare'
 )
 $ErrorActionPreference='Stop'
+if($Cpu -and $Gpu){throw 'Choose either -Cpu or -Gpu'}
 $root=$PSScriptRoot
 $oldPath=$env:Path
 $oldCtx=$env:DOCKER_CONTEXT
@@ -20,7 +21,7 @@ try{
     . ./windows/Migrate-Home.ps1
     if($Action -eq 'help'){
         'Claude-in-Docker · CǐD'
-        'cid.cmd status | doctor | check | start [-Cpu] | stop | open | console | credentials'
+        'cid.cmd status | doctor | check | start [-Cpu | -Gpu] | stop | open | console | credentials'
         'cid.cmd init -NodeFile <sing-box.json> -NodeIP <pin> | node update -NodeFile ... -NodeIP ...'
         'cid.cmd build [-OfflineIndex] | apps list | apps add <pkg> | apps remove <pkg>'
         'cid.cmd apps upgrade [chrome|desktop|cli|selkies|nodejs|all] | apps apply | rollback image'
@@ -56,6 +57,11 @@ try{
     Find-CidDocker
     # A checkout of the public source must never manage another directory's stack.
     $owned=@(Get-CidOwnedStack)
+    if($Action -in 'start','migrate','hostrun','remote','rollback','restore' -or $Apply -or
+       ($Action -eq 'apps' -and $Verb -eq 'apply') -or
+       ($Action -eq 'system' -and $Verb -in 'rebuild','preview','restore','restore-all')){
+        $Cpu=Resolve-CidCpuMode -Stack $owned -Cpu:$Cpu -Gpu:$Gpu
+    }
     if($Action -eq 'init' -and $owned.Count){throw 'Use node update on an installed instance'}
     if($Action -in 'status','doctor','check'){
         $mode=Get-CidMode
@@ -180,7 +186,7 @@ try{
         'migrate' {
             if($Verb -or $Value){throw 'Use cid.cmd migrate'}
             if((Get-CidImageAccount) -eq 'cid'){'Already using cid. No data changes.';return}
-            Move-CidLogin
+            Move-CidLogin $Cpu
         }
         'display' {
             if($Verb -notin 'larger','standard','light','dark','stock','restore','status'){throw 'Unknown display mode'}

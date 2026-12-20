@@ -55,6 +55,7 @@ try{
         if((Test-Path -LiteralPath $dir) -and ((Get-Item -LiteralPath $dir -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){Fail 10 '请在本地普通目录中安装，不要使用链接目录。'}
     }
     $pending=Join-Path $root local/setup.pending
+    if([IO.File]::Exists($pending) -and [IO.File]::ReadAllText($pending).Trim() -ceq 'new-cpu'){$Cpu=$true}
     if(!$Lab){
         $owned=@(Get-CidOwnedStack)
         if($owned.Count -eq 2){
@@ -103,7 +104,8 @@ try{
        if(!(Test-Path .env)){
           $template=[IO.File]::ReadAllText("$root\.env.example")
           if($Mirror -eq 'ustc'){$template=$template.Replace('https://deb.debian.org','https://mirrors.ustc.edu.cn')}
-          Write-CidAtomic $pending 'new'
+          $marker=if($Cpu){'new-cpu'}else{'new'}
+          Write-CidAtomic $pending $marker
           Write-CidAtomic "$root\.env" $template
        }
        try{& ./windows/Initialize-Cid.ps1 -NodeText $entry -NodeIP $NodeIP -BackupDNS $BackupDNS -DeferVolumes}
@@ -170,7 +172,7 @@ networks:
     }
     Write-CidAtomic "$root\local\installed" '2'
     [IO.File]::Delete($pending)
-    Step 8 '桌面已就绪。首次打开 Chrome 时请设置 Linux 密钥环密码。'
+    Step 8 '桌面已就绪。首次打开 Chrome 前，可在 CǐD 控制台选择密钥环自动解锁。'
 }catch{
     $message=$_.Exception.Message
     if(!$Wizard){[Console]::Error.WriteLine('Failed at step '+$step+', line '+$_.InvocationInfo.ScriptLineNumber)}

@@ -59,6 +59,14 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 - `display light`、`display dark`、`display stock`、`display standard`、`display larger` 和 `display restore` 对应快捷面板中的浅色、深色、原生壁纸、175%、200% 和恢复原外观。`stock` 保留现有主题。`restore` 同时复原部分应用偏好。
 - `stop` 停止本项目的 desktop 与 net。不会停止其他 Compose 项目。已安装的中转服务仍可能在线，桌面未就绪时返回 503。若需要连中转一起停用，请先执行 `.\cid.cmd remote disable`。
 
+### 保留或切换显卡授权
+
+首次安装勾选 **仅使用 CPU**，或显卡启动失败后回退到 CPU，之后的启动、重建和应用更新会沿用这个选择。只有需要变更时才使用下列开关，两项互斥。切换配置可能重建桌面，请先保存工作。
+
+- `.\cid.cmd start -Cpu` 让桌面不再申请 GPU。
+- `.\cid.cmd start -Gpu` 重新申请 GPU。显卡接口会对容器内程序可见。没有可用设备时可回退到 CPU。
+- `.\cid.cmd start` 保留现有分配。恢复缺失的桌面时优先使用受保护的部署记录。旧记录无法确认授权时按 CPU 启动。
+
 ## 软件更新与数据恢复
 
 Windows 窗口按 **Ctrl+Alt+Home**，选择 **检查与更新**。可以检查版本和隔离状态、准备 Chrome、Claude Desktop、Claude Code 或全部更新。准备好后再选 **备份并应用已准备的版本**。切换时会关闭 Linux 应用，请先保存。
@@ -90,6 +98,13 @@ Windows 窗口按 **Ctrl+Alt+Home**，选择 **检查与更新**。可以检查�
 ```
 
 手动备份默认固定并自动恢复原先的运行状态，重要版本请保留固定。恢复依赖本机 Windows 账户和 `local/system`。Windows 共享目录、远程凭据、节点文件、密钥环密码与中转证书需另行保管。详见 [Debian 持久化、备份与故障处理](../docs/persistence-plan.md)。
+
+### 升级整个 CǐD 版本
+
+1. 先读目标版本的 [发布记录](../CHANGELOG.md)。在原目录检查 `.\cid.cmd doctor`，保存桌面文件，关闭 Windows 客户端和控制台。执行 `.\cid.cmd system backup` 并核对新恢复点。操作可能关闭应用。另行备份安装目录、私有凭据、密钥环恢复密码及重要文件。只有 1.5 及以上版本提供系统恢复点。
+2. Git 安装请在干净工作树核对并切换到目标标签。ZIP 安装先校验，再解压到临时目录，比较后将发布包中的项目文件更新到原目录。若改过 `desktop/packages.list`，先合并本地增补。不要以镜像同步方式删除未包含在发行包中的文件。保留原 `local/`、`.env`、`dist/`、Docker 卷和本地镜像。不要在临时目录另行安装。
+3. 有中转的用户先核对[中转迁移说明](../remote/README.md#已安装实例)，中转程序维护按该手册单独进行。执行 `.\cid.cmd build`，构建完成后用 `.\cid.cmd system preview` 查看迁移情况。校验失败时保留原容器、备份和配置，先解决报告的问题。
+4. 准备切换时运行 `.\cid.cmd apps apply`。随后在 PowerShell 7 运行 `.\windows\client\Build-Client.ps1 -Shortcut` 更新 Windows 客户端。最后执行 `.\cid.cmd check` 与 `.\cid.cmd open`，核对个人软件、配置及文件。旧版源码目录内自行编译的 `CID-Setup.exe` 不随 Git 变更，若需要新向导，请使用已核对的同版 Windows 包。
 
 ## 从旧的 desktop 用户升级到 cid
 

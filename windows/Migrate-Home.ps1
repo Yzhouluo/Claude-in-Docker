@@ -18,7 +18,7 @@ function Copy-CidLoginHome([string]$Stamp,$Previous){
     Write-Host $log
     return [ordered]@{home=$new;workspace=$Previous.workspace}
 }
-function Move-CidLogin {
+function Move-CidLogin([bool]$Cpu) {
     $old=Get-CidVolumes
     $mode=Get-CidMode
     if($mode -eq 'hostrun'){throw 'Revoke hostrun before the migration'}
@@ -47,7 +47,7 @@ function Move-CidLogin {
         $switched=$true
         Set-CidImageTag $prior previous
         Set-CidImageTag $next local
-        Invoke-CidBoot $mode
+        Invoke-CidBoot $mode $Cpu
         if($mode -eq 'remote'){Assert-CidRemoteReady}
         docker exec claude-in-docker-desktop-1 sh -ec 'test "$(id -un)" = cid;test "$(id -gn)" = cid;test "$(id -u)" = 1000;test "$(id -g)" = 1000;test "$HOME" = /home/cid;test ! -e /home/desktop;test "$(xdg-user-dir DESKTOP)" = /home/cid/Desktop;test -w "$HOME";test -w /workspace/Transfer;test -x "$HOME/Desktop/cid-quick.desktop"'
         if($LASTEXITCODE){throw 'Live account or desktop check failed'}
@@ -60,7 +60,7 @@ function Move-CidLogin {
             Set-CidVolumes $old
         }
         Set-CidImageTag $prior local
-        Invoke-CidBoot $mode
+        Invoke-CidBoot $mode (!$legacy.HostConfig.DeviceRequests)
         throw $reason
     }
 }

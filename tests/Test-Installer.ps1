@@ -5,6 +5,7 @@ $root=Split-Path $PSScriptRoot
 . "$root/windows/Node.ps1"
 . "$root/windows/Runtime.ps1"
 . "$root/windows/Identity.ps1"
+. "$root/windows/Transitions.ps1"
 function Assert-CidDenied([scriptblock]$Action){
     try{& $Action|Out-Null}catch{return}
     throw 'An invalid fixture was accepted'
@@ -83,3 +84,25 @@ Assert-CidDenied {Assert-CidRuntimePolicy $desk $net remote}
 $desk.Mounts[-1].Source='C:\Users'
 Assert-CidDenied {Assert-CidRuntimePolicy $desk $net hostrun}
 'PASS local / remote / hostrun startup guards and unsafe runtime drift'
+& {
+    # Fake records only. No access to any installed DPAPI state.
+    $root=[IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString('N'))
+    $savedFixture=$null
+    function Get-CidActiveState {return $savedFixture}
+    $cpuDesk=@{Name='/claude-in-docker-desktop-1';HostConfig=@{DeviceRequests=$null}}
+    $gpuDesk=@{Name=$cpuDesk.Name;HostConfig=@{DeviceRequests=@(@{Driver='nvidia'})}}
+    $netOnly=@{Name='/claude-in-docker-net-1'}
+    if(Resolve-CidCpuMode -Stack @()){throw 'Fresh hardware defaults changed'}
+    if(!(Resolve-CidCpuMode -Stack @($netOnly))){throw 'Incomplete installation must not gain a GPU'}
+    if(!(Resolve-CidCpuMode -Stack @($netOnly,$cpuDesk)) -or (Resolve-CidCpuMode -Stack @($gpuDesk))){throw 'Hardware choice lost'}
+    if(!(Resolve-CidCpuMode -Stack @($gpuDesk) -Cpu) -or (Resolve-CidCpuMode -Stack @($cpuDesk) -Gpu)){throw 'Explicit switch ignored'}
+    Assert-CidDenied {Resolve-CidCpuMode -Stack @($cpuDesk) -Cpu -Gpu}
+    Assert-CidDenied {Resolve-CidCpuMode -Stack @($cpuDesk,$gpuDesk)}
+    foreach($savedFixture in @(@{cpu=$true},@{version=1},@{cpu='false'})){
+        if(!(Resolve-CidCpuMode -Stack @())){throw 'Uncertain recovery must not enable GPU'}
+    }
+    $savedFixture=@{cpu=$false}
+    if(Resolve-CidCpuMode -Stack @($netOnly)){throw 'Missing desktop lost saved GPU choice'}
+    if(!(Resolve-CidCpuMode -Stack @($cpuDesk))){throw 'Current CPU selection overridden'}
+}
+'PASS preserve CPU/GPU and safe fallback during recovery'

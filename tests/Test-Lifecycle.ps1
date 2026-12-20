@@ -110,7 +110,7 @@ try{
     Assert-CidRemoteReady
     $desk=Get-CidDesktop
     Check-Drill ($desk.Id -ne $oldId -and $desk.Name -ceq "/$tag-desktop-1") 'independent deployment'
-    Start-CidStack $drillMode $true
+    Start-CidStack $drillMode
     Check-Drill ((Get-CidDesktop).Id -eq $desk.Id) 'first installation restarts without recreation'
     docker exec $desk.Id sh -ec '
       sudo -n apt-get -qq -o APT::Update::Error-Mode=any update
@@ -130,15 +130,16 @@ try{
     Invoke-CidSystemCommand rebuild '' $true
     $next=Get-CidDesktop
     Check-Drill ($next.Id -ne $desk.Id -and $next.Image -eq (Get-CidExpectedDesktopImage)) 'same-release rebuild from personal image'
-    Start-CidStack $drillMode $true
+    Start-CidStack $drillMode
     Check-Drill ((Get-CidDesktop).Id -eq $next.Id) 'ordinary start must not rebuild'
     if(!$Quick){
         Invoke-CidSystemCommand preview '' $true
         Check-Drill ((Get-CidDesktop).Id -eq $next.Id) 'migration preview returned to original container'
     }
-    Install-CidCandidate candidate $true
+    Install-CidCandidate candidate (Resolve-CidCpuMode -Stack @(Get-CidOwnedStack))
     $current=Get-CidDesktop
     $active=Get-CidActiveState
+    Check-Drill ($active.cpu -and !$current.HostConfig.DeviceRequests) 'CPU-only remains CPU-only during upgrade'
     Check-Drill ($active.base -ceq $images['desktop:candidate'] -and $current.Id -ne $next.Id) 'new release activated'
     docker exec $current.Id sh -ec '
       hello;grep -qx hello /etc/cid-example.ini;test "$(cat /workspace/history)" = before
@@ -155,7 +156,7 @@ try{
       test "$(cat /workspace/history)" = after;test "$(cat ~/.cid-test)" = current'
     Check-Drill (!$LASTEXITCODE) 'system-only rollback preserves new work'
     if(!$Quick){
-        Invoke-CidSystemCommand restore-all $firstId $true
+        Invoke-CidSystemCommand restore-all $firstId (Resolve-CidCpuMode -Stack @(Get-CidOwnedStack))
         $all=Get-CidDesktop
         docker exec $all.Id sh -ec '
           hello;grep -qx hello /etc/cid-example.ini
@@ -181,8 +182,9 @@ try{
         if($LASTEXITCODE){throw 'Cannot stop test desktop'}
         docker rm $missing.Id|Out-Null
         if($LASTEXITCODE){throw 'Cannot remove test desktop'}
-        Invoke-CidSystemCommand restore-all $firstId $true
+        Invoke-CidSystemCommand restore-all $firstId (Resolve-CidCpuMode -Stack @(Get-CidOwnedStack))
         $replaced=Get-CidDesktop
+        Check-Drill (!$replaced.HostConfig.DeviceRequests) 'CPU-only after missing desktop recovery'
         docker exec $replaced.Id sh -ec 'test "$(sudo -n id -u)" = 0;test "$(cat /workspace/history)" = before;hello'
         Check-Drill (!$LASTEXITCODE) 'missing desktop recovery from encrypted backup'
     }
