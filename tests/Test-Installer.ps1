@@ -38,7 +38,7 @@ try{
 }
 $id=[Guid]::NewGuid().ToString()
 $key='Z'*42+'Q'
-$uri="vless://$id@node.example.org:443?type=tcp&security=reality&flow=xtls-rprx-vision&fp=chrome&pbk=$key&sid=1122&sni=www.example.org&encryption=none"
+$uri="vless://"+$id+"@node.example.org:443?type=tcp&security=reality&flow=xtls-rprx-vision&fp=chrome&pbk=$key&sid=1122&sni=www.example.org&encryption=none"
 $base=Read-CidEndpoint $uri
 if($base.tls.server_name -cne 'www.example.org' -or $base.server_port -ne 443){throw 'Failed link'}
 $escaped=$uri.Replace('vless://','vless\://').Replace('www.example','www\.example')

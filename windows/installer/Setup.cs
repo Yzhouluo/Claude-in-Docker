@@ -15,8 +15,8 @@ using System.Security.Principal;
 using System.Security.AccessControl;
 [assembly:AssemblyTitle("CǐD 安装向导")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
-[assembly:AssemblyVersion("1.6.0.0")]
-[assembly:AssemblyFileVersion("1.6.0.0")]
+[assembly:AssemblyVersion("1.7.0.0")]
+[assembly:AssemblyFileVersion("1.7.0.0")]
 namespace ClaudeInDocker {
 sealed class Setup : Form {
   static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
@@ -82,7 +82,7 @@ sealed class Setup : Form {
     Caption(this,34,111,640,34,"配置专用节点",22,true,heading);
     Caption(this,35,147,640,27,"仅开放本机入口。公网中转和 Windows SSH 需要单独启用。",14,false,sub);
     Add(this,entry,34,184,636,282,"");
-    Caption(entry,0,0,445,27,"VLESS Reality 链接",15,true);
+    Caption(entry,0,0,445,27,"SOCKS5 / VLESS Reality / Trojan TLS 链接",15,true);
     Box(entry,node,1,34,507);node.UseSystemPasswordChar=true;node.MaxLength=8192;
     node.ShortcutsEnabled=true;
     Btn(entry,file,519,34,116,40,"选择 JSON");
@@ -95,7 +95,7 @@ sealed class Setup : Form {
       }
     };
     node.Click+=delegate{if(selectedFile!=null){selectedFile=null;node.Clear();node.UseSystemPasswordChar=true;node.ReadOnly=false;file.Text="选择 JSON";}};
-    Caption(entry,0,82,635,23,"节点仅保存在本机私有目录。支持单个 TCP Reality 节点。",13);
+    Caption(entry,0,82,635,23,"宿主机用 socks5://127.0.0.1:端口，出口随 Windows 代理变化。",13);
     Caption(entry,0,117,253,26,"节点公网 IPv4",15,true);
     Box(entry,pin,1,149,228);pin.MaxLength=15;
     Option(entry,resolve,251,143,379,"自动解析一次并固定地址");
@@ -230,7 +230,7 @@ sealed class Setup : Form {
     if(!installed&&!File.Exists(FileAt(@"local\secrets\node.json"))){
       try{raw=selectedFile!=null?File.ReadAllText(selectedFile):node.Text.Trim();}
       catch{Warn("无法读取所选文件。");return;}
-      if(raw.Length<20 ||raw.Length>524288){Warn("请粘贴节点或选择单节点文件。");return;}
+      if(raw.Length<12 ||raw.Length>524288){Warn("请粘贴节点或选择单节点文件。");return;}
       if(!resolve.Checked && pin.Text!="" && !Regex.IsMatch(pin.Text,@"^\d{1,3}(\.\d{1,3}){3}$")){Warn("请填写节点的公网 IPv4。");return;}
     }
     string args=(resolve.Checked?" -Resolve":pin.Text.Length>0?" -NodeIP "+pin.Text:"")+

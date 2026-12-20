@@ -100,7 +100,14 @@ namespace ClaudeInDocker {
           await Task.Delay(500);
           if(await core.ExecuteScriptAsync("!!window.cid?.clipboard && !!document.querySelector('#cid-clipboard')")=="true")break;
         }
-        for(int i=0;i<180 && !ClipFocused();i++)await Task.Delay(300);
+        Activate();view.Focus();
+        for(int i=0;i<90 && !ClipFocused();i++){
+          if(i%10==0){
+            ClipTrace("ready foreground="+(GetForegroundWindow()==Handle)+" view="+view.ContainsFocus+" source="+(core.Source==Origin+"/")+" visible="+view.Visible+" retry="+retry.Visible);
+            if(GetForegroundWindow()==Handle)view.Focus();
+          }
+          await Task.Delay(300);
+        }
         if(!ClipFocused())throw new Exception("focus timeout");
         await Task.Delay(1500);
         bool ready=false;
@@ -111,6 +118,15 @@ namespace ClaudeInDocker {
         }
         if(!ready)throw new Exception("focus");
         await core.ExecuteScriptAsync("window.ciKey=[];document.addEventListener('keydown',e=>ciKey.push([e.code,e.ctrlKey,e.target.id]),true)");
+        foreach(bool optIn in new[]{true,false}){
+          var sample=new DataObject();HistoryPolicy(sample,optIn);
+          if(sample.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing")==optIn||
+             BitConverter.ToInt32(((MemoryStream)sample.GetData("CanIncludeInClipboardHistory")).ToArray(),0)!=(optIn?1:0)||
+             BitConverter.ToInt32(((MemoryStream)sample.GetData("CanUploadToCloudClipboard")).ToArray(),0)!=0)
+            throw new Exception("Win+V flags");
+        }
+        if(!PrivateText("fixture").GetDataPresent("ExcludeClipboardContentFromMonitorProcessing"))throw new Exception("private flags");
+        ClipTrace("PASS local history opt-in, credentials excluded, cloud disabled");
         if(liveClip)WriteFixtureData(PrivateText("CiD QA"));
         await PairTest("text","^c","4ddbd05dc72abd888a47293bde032f2369cf4dbcb077cec5c3f45cafb2f85287");
         await PairTest("png","^+c","[54, 105, 223]");

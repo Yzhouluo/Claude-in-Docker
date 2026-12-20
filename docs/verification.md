@@ -1,4 +1,15 @@
-# CǐD 1.6.0 验收记录
+# CǐD 1.7.0 验收记录
+
+| 范围 | 验收方法 |
+|---|---|
+| Windows 控制台 | 在 175% 缩放的 Windows 客户端查看节点页和已停止状态。运行 [布局测试](../tests/Test-ConsoleLayout.ps1)，模拟 100% 至 200% 缩放、跨屏往返、长报告和输入校验。跨屏用例不涉及真实显示器切换 |
+| 节点管理 | [模拟节点](../tests/Test-NodeManager.ps1)单独保存，验证添加、选用、移除、加密存储与敏感字段过滤 |
+| 代理可用性 | 在[独立网关](../tests/Test-NodeGateway.ps1)上复用现有专用节点，验证 DNS 与 HTTPS。切断该临时网关的上游后，直接 HTTPS 连接失败 |
+| 安装与发布 | [安装策略](../tests/Test-Installer.ps1)、[发布文件检查](../tests/Test-ReleaseFiles.ps1)与 [ZIP 验证](../tests/verify_release.py) |
+
+本次发布复验不使用 Claude 账号，也不在现有用户环境中重新安装。复验命令见下方“发布包复验”。
+
+# CǐD 1.6.0 历史验收记录
 
 ## 本版变更
 

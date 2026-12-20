@@ -18,6 +18,8 @@ try{
         'windows/State.ps1','windows/Points.ps1','windows/Transitions.ps1','windows/system.py',
         'windows/client/ClientSession.cs','windows/client/Maintenance.cs','windows/client/TrayTest.cs',
         'desktop/root/usr/local/bin/cid-updates','tests/maintenance.py',
+        'windows/client/ConsoleStyle.cs','windows/client/Nodes.cs','windows/NodeManager.ps1',
+        'tests/Test-ConsoleLayout.ps1','tests/Test-NodeManager.ps1','tests/Test-NodeGateway.ps1',
         'windows/client/Backups.cs','windows/client/ClipboardBridge.cs','remote/gateway/clipboard.js',
         'remote/gateway/clipboard_linux.go','desktop/root/usr/local/bin/cid-clipboard','Setup.cmd',
         'windows/installer/Setup.cs','windows/Setup.ps1','windows/README.md','cid.cmd',

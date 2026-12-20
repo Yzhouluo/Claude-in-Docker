@@ -1,5 +1,5 @@
 #requires -Version 7
-param([ValidateSet('start','stop','status')][string]$Action='status',[switch]$Gpu,[switch]$Admin,[switch]$RelayFixture)
+param([ValidateSet('start','stop','status')][string]$Action='status',[switch]$Gpu,[switch]$Admin,[switch]$RelayFixture,[switch]$ClipboardFixture)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $state="$root\local\qa"
@@ -63,11 +63,16 @@ try{
         $mounts=@('--mount',"type=bind,source=$state\local.sha256,target=/run/secrets/local_verify,readonly",
                   '--mount',"type=bind,source=$state\machine-id,target=/etc/machine-id,readonly",
                   '--mount',"type=bind,source=$state\gate,target=/usr/local/bin/cid-gate,readonly")
+        if($ClipboardFixture){
+            $mounts+=@('--mount',"type=bind,source=$root\desktop\root\usr\local\bin\cid-clipboard,target=/usr/local/bin/cid-clipboard,readonly")
+        }
         if($RelayFixture){
             Write-CidVerifier "$state\backend" "$state\qa-relay.sha256"
             $mounts+=@('--mount',"type=bind,source=$state\qa-relay.sha256,target=/run/secrets/relay_verify,readonly",'-e','CID_RELAY_SAFE=1')
         }
-        docker run --name $labName --label 'cid.test=ux' -d --pull never --network container:cid-ux-edge -e CID_LOCAL_PORT=13301 --init --user 1000:1000 --cap-drop ALL @policy --security-opt "seccomp=$root\desktop\seccomp\chromium.json" --memory 8g --cpus 5 --shm-size 2g @mounts @opt claude-in-docker/desktop:candidate|Out-Null
+        # The lab gateway above already embeds 13301. Production port validation
+        # intentionally excludes this reserved test port.
+        docker run --name $labName --label 'cid.test=ux' -d --pull never --network container:cid-ux-edge --init --user 1000:1000 --cap-drop ALL @policy --security-opt "seccomp=$root\desktop\seccomp\chromium.json" --memory 8g --cpus 5 --shm-size 2g @mounts @opt claude-in-docker/desktop:candidate|Out-Null
         if($LASTEXITCODE){throw 'Test GUI startup'}
         docker exec $labName touch /tmp/cid-synthetic-only
         if($LASTEXITCODE){throw 'Lab marker'}

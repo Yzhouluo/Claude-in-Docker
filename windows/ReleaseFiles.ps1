@@ -43,13 +43,13 @@ function Get-CidPrivateMarkers([string]$Root){
     $secrets=Join-Path $Root 'local/secrets'
     foreach($name in 'desktop-password','remote-password','totp-secret','recovery-codes','relay-backend','machine-id','local.sha256','backend.sha256','node.pin'){
         $file=Join-Path $secrets $name
-        if([IO.File]::Exists($file)){[IO.File]::ReadAllLines($file)|Where-Object {$_.Length -ge 7}}
+        if([IO.File]::Exists($file)){[IO.File]::ReadAllLines($file)|Where-Object {$_.Length -ge 7 -and $_ -ne 'host.docker.internal'}}
     }
     $file=Join-Path $secrets 'node.json'
     if([IO.File]::Exists($file)){
         $endpoint=([IO.File]::ReadAllText($file)|ConvertFrom-Json).outbounds[0]
-        foreach($field in $endpoint.uuid,$endpoint.tls.reality.public_key,$endpoint.tls.reality.short_id){
-            if($field -and $field.Length -ge 8){$field}
+        foreach($field in $endpoint.username,$endpoint.password,$endpoint.uuid,$endpoint.tls.reality.public_key,$endpoint.tls.reality.short_id){
+            if($field -and $field.Length -ge 8 -and $field -ne 'host.docker.internal'){$field}
         }
     }
 }
@@ -62,6 +62,6 @@ function Assert-CidPublicBytes([string]$Name,[byte[]]$Data,[string[]]$Markers){
     foreach($value in $Markers){
         if($value.Length -ge 7 -and ($search.Contains($value,[StringComparison]::OrdinalIgnoreCase) -or $text.Contains($value,[StringComparison]::OrdinalIgnoreCase))){throw "Private deployment marker found in $Name"}
     }
-    if($search -match '-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|(?:vless|trojan)://[0-9a-zA-Z_-]{12,}@|otpauth://totp/[^\s?]+\?secret=[A-Z2-7]{16,}|(?:gh[pousr]_|github_pat_|sk-ant-)[a-zA-Z0-9_-]{18,}|ssh-(?:ed25519|rsa) [a-zA-Z0-9+/]{36,}|S-1-5-21-\d{7,}-\d{7,}|[a-z]:\\Users\\[^$\\\s]+\\'){throw "Secret or local identity in $Name"}
+    if($search -match '-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|(?:vless|trojan|socks5?)://[^/\s''"<>@]+@|otpauth://totp/[^\s?]+\?secret=[A-Z2-7]{16,}|(?:gh[pousr]_|github_pat_|sk-ant-)[a-zA-Z0-9_-]{18,}|ssh-(?:ed25519|rsa) [a-zA-Z0-9+/]{36,}|S-1-5-21-\d{7,}-\d{7,}|[a-z]:\\Users\\[^$\\\s]+\\'){throw "Secret or local identity in $Name"}
     if($Name -ceq '.env.example' -and ($text -notmatch '(?m)^CID_RELAY_HOST=\r?$' -or $text -notmatch '(?m)^CID_RELAY_ADDRESS=\r?$' -or $text -match '(?m)^CID_RELAY_(HOST|ADDRESS)=\S')){throw 'Relay defaults must be empty'}
 }

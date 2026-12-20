@@ -46,10 +46,10 @@ namespace ClaudeInDocker {
         else throw new InvalidDataException();
         lines.Add(line);
       }
-      string tip=errors>0?"请检查节点、DNS 和软件源后重试。未自动安装任何软件。":
-        ahead>0?"检测到高于稳定版的软件。已暂停批量更新，以免降级。":
-        updates>0?"立即更新会校验下载、备份并重启桌面。请先保存工作。":
-        "已核对三款应用的稳定版，无需重启。";
+      string tip=errors>0?"请检查网络和软件源后重试。":
+        ahead>0?"当前版本较新。为避免降级，已暂停批量更新。":
+        updates>0?"更新会自动备份并重启桌面，请先保存工作。":
+        "无需安装更新。";
       return new Report(errors>0?"部分应用未能检查":ahead>0?"请核对版本差异":updates>0?"发现 "+updates+" 项更新":"已是最新版本",
         String.Join("\r\n\r\n",lines.ToArray())+"\r\n\r\n"+tip,errors+ahead>0?1:updates>0?3:0,updates>0&&errors+ahead==0);
     }
@@ -72,11 +72,11 @@ namespace ClaudeInDocker {
       if(log.Contains("Local gate response: 200"))risks.Add("本机桌面允许匿名访问");
       if(log.Contains("Relay endpoint reachable")||log.Contains("Missing relay firewall element")||
          log.Contains("Relay DNS policy failure")||log.Contains("Relay isolation missing"))risks.Add("公网中转隔离异常");
-      if(risks.Count>0)return new Report("风险 · 发现隔离异常",
-        "风险项    "+String.Join("、",risks.ToArray())+"\r\n\r\n请暂停敏感操作，检查专用节点、防火墙和网络模式。修复后重新检查。"+
+      if(risks.Count>0)return new Report("发现网络隔离风险",
+        "风险项    "+String.Join("、",risks.ToArray())+"\r\n\r\n请暂停敏感操作。检查代理和防火墙后再试。"+
         (missing.Count>0?"\r\n\r\n未完成    "+String.Join("、",missing.ToArray()):""),2);
-      if(missing.Count>0)return new Report("检查未完成 · 无法确认全部隔离项",
-        "未通过    "+String.Join("、",missing.ToArray())+"\r\n\r\n请检查节点、DNS 和外网可用性，再重新检查。超时也可能由目标服务引起。",1);
+      if(missing.Count>0)return new Report("部分项目未完成",
+        "未通过    "+String.Join("、",missing.ToArray())+"\r\n\r\n请检查代理和 DNS 后重试。",1);
       bool relay=log.Contains("PASS relay DNS and TCP isolation");
       bool local=log.Contains("SKIP relay-only checks (local installation)")&&!log.Contains("Mode: remote");
       if(!success||!log.Contains("All transport, DNS and egress assertions passed.")||(!relay&&!local))
@@ -85,18 +85,20 @@ namespace ClaudeInDocker {
       foreach(string key in new[]{"claude","api"}){
         var m=Regex.Match(log,@"(?m)^"+key+@" (\d{3}) \d+ms\r?$");
         if(!m.Success)return Problem("",true);
-        service+=(key=="claude"?"Claude 网页    ":"     /     API 根路径    ")+"HTTP "+m.Groups[1].Value;
+        service+=(key=="claude"?"Claude 网页    ":"　·　Claude API    ")+"HTTP "+m.Groups[1].Value;
       }
       return new Report("网络隔离检查通过",
-        "已拦截    宿主机、Docker API、云元数据和私网 DNS\r\n\r\n出口一致    HTTPS、HTTP/1.1、HTTP/2、HTTP/3、WebRTC\r\n\r\n"+
+        "已拦截    宿主机、Docker API、云元数据和私网 DNS\r\n\r\n出口一致    HTTPS、HTTP/1.1、HTTP/2"+
+        (log.Contains("CID_TCP_ONLY")?"\r\nSOCKS5 仅 TCP，HTTP/3 与 STUN 未收到应答":"、HTTP/3、WebRTC")+
+        (log.Contains("CID_HOST_SOCKS")?"\r\n出口跟随 Windows 代理":"")+"\r\n\r\n"+
         (relay?"公网中转    DNS 和端口隔离通过":"公网中转    未配置，已跳过专用检查")+"\r\n\r\n"+
-        service+"\r\n"+(service.Contains("403")?"访问被拒绝（403）。请在浏览器中核实登录和可用性。":"仅测连通性，未验证登录或模型调用。"));
+        service+"\r\n"+(service.Contains("403")?"访问被拒绝（403）。请在浏览器中确认访问权限。":"仅测连通性，未验证登录或模型调用。"));
     }
     static Report Problem(string log,bool network=false){
-      string tip="请检查 Docker Desktop、节点和桌面状态。仍有问题时在项目目录运行 cid.cmd "+(network?"check":"doctor")+"。";
+      string tip=network?"请先启动桌面，再检查代理节点。":"请检查 Docker Desktop 和代理节点后重试。";
       if(log.Contains("operation.lock"))tip="另一项维护操作正在运行。请等待它结束后重试。";
-      else if(log.Contains("Start the desktop")||log.Contains("unhealthy")||log.Contains("not running"))tip="请先在本机控制台启动桌面，等待两个容器就绪。";
-      else if(log.Contains("SSH revocation"))tip="当前已启用 Windows 协同。请使用协同模式专项检查，常规网络检查要求关闭 SSH 协同。";
+      else if(log.Contains("Start the desktop")||log.Contains("unhealthy")||log.Contains("not running"))tip="请先启动桌面，等状态变为「运行中」后重试。";
+      else if(log.Contains("SSH revocation"))tip="已开启 Windows 协同。请先关闭 SSH 协同再检查。";
       else if(log.Contains("Insufficient disk"))tip="磁盘空间不足，请清理 Docker 数据盘后重试。";
       else if(log.Contains("dpkg is busy"))tip="Debian 正在安装其他软件。请等待安装结束后重试。";
       else if(log.Contains("recover"))tip="上次切换中断。请打开「系统与备份」继续恢复。";
@@ -104,36 +106,43 @@ namespace ClaudeInDocker {
       else if(log.Contains("signature")||log.Contains("SHA256")||log.Contains("checksum"))tip="签名或校验值异常，已停止。请核对官方软件源和系统时间。";
       else if(log.Contains("Download failed"))tip="下载失败，请检查网络和构建代理后重试。";
       else if(log.Contains("versions")||log.Contains("Version check"))tip="未能核对稳定版或软件源已变化。请重新检查更新。";
-      else if(log.Contains("build failed"))tip="镜像构建失败。请查看 local/logs/build-candidate.log。";
-      else if(log.Contains("candidate"))tip="没有可用的候选镜像。请先准备更新。";
+      else if(log.Contains("build failed"))tip="新版桌面准备失败，请检查网络和磁盘空间。";
+      else if(log.Contains("candidate"))tip="尚未准备更新，请先在「更多操作」中选择应用。";
       else if(log.Contains("Relay")||log.Contains("relay"))tip="中转配置或隔离检查未通过。请核对中转设置并重试。";
       return new Report(network?"网络检查未完成":"操作未完成",tip,1);
     }
     void Maintenance(bool preview=false,bool verify=false){
-      using(var f=new Form())
+      using(var f=new ConsoleForm())
       using(var timer=new Timer{Interval=500})
       using(var extra=new ContextMenuStrip()){
         StyleDialog(f,"维护与更新",654,476);
-        LabelAt(f,"维护与更新",24,13,405,39,16,Ink,true);
+        LabelAt(f,"维护与更新",24,13,368,39,16,Ink,true);
         var timestamp=LabelAt(f,"",417,19,212,28,9,Quiet);
         timestamp.TextAlign=ContentAlignment.MiddleRight;
         var versions=ActionAt(f,"检查更新",24,71,199);
         var network=ActionAt(f,"检查网络隔离",235,71,200);
         var more=ActionAt(f,"更多操作  ▾",447,71,182);
-        f.BackColor=Color.White;
-        var bar=new Panel{Left=24,Top=128,Width=5,Height=267};f.Controls.Add(bar);
-        var heading=LabelAt(f,"",45,139,566,41,13,Ink,true);heading.BackColor=Color.White;
-        var body=LabelAt(f,"",46,191,571,199,9.5f,Ink);
-        body.UseMnemonic=false;body.TextAlign=ContentAlignment.TopLeft;
+        var result=Card(f,24,125,606,270);
+        var bar=new Panel{Left=18,Top=18,Width=4,Height=26};result.Controls.Add(bar);
+        var heading=LabelAt(result,"",32,10,557,41,13,Ink,true);
+        var reportArea=new Panel{Left=19,Top=63,Width=568,Height=189,AutoScroll=true,AccessibleName="检查详情"};
+        result.Controls.Add(reportArea);
+        var body=new Label{AutoSize=true,UseMnemonic=false,ForeColor=Ink,BackColor=Color.White};
+        reportArea.Controls.Add(body);
+        reportArea.SizeChanged+=delegate{
+          body.MaximumSize=new Size(Math.Max(1,reportArea.Width-SystemInformation.VerticalScrollBarWidth-2),0);
+        };
         var note=LabelAt(f,"检查不会安装软件或关闭桌面。",24,407,424,49,9,Quiet);
         var update=ActionAt(f,"立即更新",462,411,167,true);
+        f.ResumeLayout(true);
         Action<Report> show=delegate(Report r){
           heading.Text=r.title;
           bar.BackColor=heading.ForeColor=new[]{Color.FromArgb(13,116,83),Color.FromArgb(151,87,5),
               Color.FromArgb(184,42,44),Color.FromArgb(24,94,197)}[r.level];
+          reportArea.AutoScrollPosition=Point.Empty;
           body.Text=r.body;update.Visible=r.update;
         };
-        show(new Report("选择要检查的项目","检查更新    核对 Claude Desktop、Claude Code 和 Chrome 的稳定版。\r\n\r\n检查网络隔离    核对 DNS、代理出口与宿主机隔离。\r\n\r\n更多操作    可单独准备应用，或应用已准备的版本。",3));
+        show(new Report("选择检查项目","应用更新\r\n查看 Claude Desktop、Claude Code 和 Chrome 的新版本。\r\n\r\n网络隔离\r\n检查网络出口、域名解析和公网中转。",3));
         bool running=false;
         Action<int> select=delegate(int index){
           var controls=new[]{versions,network,more};
@@ -151,13 +160,13 @@ namespace ClaudeInDocker {
         Func<int,Task> execute=async delegate(int index){
           if(running)return;
           bool apply=index==2||index==7;
-          if(apply&&MessageBox.Show(f,(index==2?"下载并校验稳定版后，将自动备份并重启桌面。":"将备份并应用已准备的镜像。")+
+          if(apply&&MessageBox.Show(f,(index==2?"下载并验证更新后，将备份并重启桌面。":"将备份桌面并安装已准备的更新。")+
             "\n这会关闭桌面应用并中断远程连接。已保存工作并继续吗？",f.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
           note.Text=apply?"请保持 Docker Desktop 运行，等待切换完成。":"检查和准备不会关闭桌面。";
           running=true;select(index);
           timestamp.Text="正在开始…";elapsed.Restart();timer.Start();
           show(new Report(index==0?"正在检查稳定版…":index==1?"正在检查网络隔离…":index==2?"正在复核版本…":apply?"正在备份并切换…":"正在准备更新…",
-            index==1?"正在验证网络策略、DNS 和各协议出口，随后检查公网中转。":index==0?"正在读取安装版本并验证软件源。可继续使用桌面。":"请保持 Docker Desktop 运行。下载和构建可能需要几分钟。",3));
+            index==1?"正在核对代理出口和中转设置。":index==0?"正在比较已安装版本和最新稳定版。":"请保持 Docker Desktop 运行，准备更新需要几分钟。",3));
           try{
             var p=new ProcessStartInfo(Shell(),"-NoProfile -NoLogo -NonInteractive -File \""+Path.Combine(Root,"cid.ps1")+"\" "+commands[index]);
             p.WorkingDirectory=Root;p.UseShellExecute=false;p.CreateNoWindow=true;
@@ -185,7 +194,7 @@ namespace ClaudeInDocker {
               else if(apply){
                 if(index==2&&!log.Contains("CID_UPDATED"))throw new InvalidDataException();
                 show(new Report("更新完成","桌面已重启。关闭面板后，已打开的桌面窗口会重新连接。"));f.Tag=true;
-              }else show(new Report("更新已准备好","候选镜像已通过验证。保存工作后，选择「更多操作 → 应用已准备的版本」。"));
+              }else show(new Report("更新已准备好","请先保存工作，再选择「更多操作 → 安装已准备的更新」。"));
             }
           }catch{show(Problem("",index==1));}
           finally{
@@ -198,14 +207,17 @@ namespace ClaudeInDocker {
         network.Click+=async delegate{await execute(1);};
         update.Click+=async delegate{await execute(2);};
         int next=3;
-        foreach(string title in new[]{"准备 Claude Desktop 更新","准备 Claude Code 稳定版更新","准备 Chrome 更新","准备全部应用更新","应用已准备的版本"}){
+        foreach(string title in new[]{"准备 Claude Desktop 更新","准备 Claude Code 更新","准备 Chrome 更新","准备全部应用更新","安装已准备的更新"}){
           int idx=next++;
           if(idx==7)extra.Items.Add(new ToolStripSeparator());
           extra.Items.Add(title,null,async delegate{await execute(idx);});
         }
         more.Click+=delegate{if(!running)extra.Show(more,0,more.Height);};
-        f.FormClosing+=delegate(object sender,FormClosingEventArgs e){if(running)e.Cancel=true;};
-        f.Shown+=delegate{FitToScreen(f);};
+        f.FormClosing+=delegate(object sender,FormClosingEventArgs e){
+          if(running&&e.CloseReason==CloseReason.UserClosing){
+            e.Cancel=true;note.Text="请等本次操作结束后再关闭窗口。";
+          }
+        };
         if(verify){
           f.ShowInTaskbar=false;f.Opacity=0;
           f.Shown+=async delegate{
@@ -225,11 +237,19 @@ namespace ClaudeInDocker {
         }
         if(preview){
           var sample=Versions(@"[{""key"":""desktop"",""current"":""19.0.0"",""latest"":""19.0.0"",""state"":""current""},{""key"":""cli"",""current"":""2.1.0"",""latest"":""2.1.1"",""state"":""update""},{""key"":""chrome"",""current"":""159.0.0"",""latest"":""159.0.0"",""state"":""current""}]");
-          if(!sample.update)throw new InvalidDataException();
+          if(!sample.update||NetworkReport(false,"CID_RISK dockerAPI\n").level!=2||
+            NetworkReport(false,"CID_INCOMPLETE stun\n").level!=1||NetworkReport(true,"").level==0)
+            throw new InvalidDataException();
           select(0);show(sample);
+          f.Shown+=delegate{
+            show(new Report("测试",new string('测',1200),2));
+            reportArea.PerformLayout();
+            if(!reportArea.VerticalScroll.Visible)Environment.ExitCode=26;
+            show(sample);
+          };
           PreviewDialog(f,"maintenance");
         }
-        f.ResumeLayout(true);if(Visible)f.ShowDialog(this);else f.ShowDialog();
+        if(Visible)f.ShowDialog(this);else f.ShowDialog();
         if(f.Tag!=null&&session!=null)session.DesktopChanged(false);
       }
     }

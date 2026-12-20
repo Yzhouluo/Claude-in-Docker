@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.6.0.0")]
-[assembly:AssemblyFileVersion("1.6.0.0")]
+[assembly:AssemblyVersion("1.7.0.0")]
+[assembly:AssemblyFileVersion("1.7.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {
@@ -88,12 +88,33 @@ namespace ClaudeInDocker {
         if(clipboardTest)await ClipboardTest();
 #endif
       };
-      Resize+=delegate {retry.Left=(ClientSize.Width-retry.Width)/2;retry.Top=ClientSize.Height/2+60;};
+      Resize+=delegate{PlaceRetry();};
+      Shown+=delegate{AdjustViewer();};
       view.KeyDown+=delegate(object s,KeyEventArgs e){
         WatchClipKey(e);
         if(e.KeyCode==Keys.F11){e.SuppressKeyPress=e.Handled=true;if(!registeredScreen)BeginInvoke((Action)ToggleScreen);}
         if(e.Control&&e.Alt&&e.KeyCode==Keys.Home){e.SuppressKeyPress=e.Handled=true;if(!registeredDashboard)BeginInvoke((Action)OpenDashboard);}
       };
+    }
+    void PlaceRetry(){
+      retry.Left=(ClientSize.Width-retry.Width)/2;
+      retry.Top=Math.Min(ClientSize.Height-retry.Height-8,ClientSize.Height/2+status.Font.Height*3);
+    }
+    int viewerDpi;
+    void AdjustViewer(){
+      if(IsDisposed||!IsHandleCreated||WindowState==FormWindowState.Minimized)return;
+      int dpi=MonitorDpi(this);
+      var display=Screen.FromControl(this);
+      if(viewerDpi!=dpi){
+        viewerDpi=dpi;
+        status.Font=new Font("Microsoft YaHei UI",13*dpi/72f,GraphicsUnit.Pixel);
+        retry.Font=new Font("Microsoft YaHei UI",10*dpi/72f,GraphicsUnit.Pixel);
+        retry.Padding=new Padding(16*dpi/96,6*dpi/96,16*dpi/96,6*dpi/96);
+      }
+      if(fullscreen)Bounds=display.Bounds;
+      else if(WindowState==FormWindowState.Normal&&!display.WorkingArea.IntersectsWith(Bounds))
+        Bounds=InsideWorkArea(Bounds,display.WorkingArea);
+      PlaceRetry();
     }
     void MenuSetup(){
       Native.GetSystemMenu(Handle,true);
@@ -106,8 +127,8 @@ namespace ClaudeInDocker {
       Native.AppendMenu(m,0,(UIntPtr)MenuFullscreen,"切换全屏\tF11");
       Native.AppendMenu(m,0,(UIntPtr)MenuReconnect,"重新连接");
 #if !CID_LAB
-      Native.AppendMenu(m,0,(UIntPtr)MenuAccess,"本机凭据和远程验证器…");
-      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"检查环境与更新应用…");
+      Native.AppendMenu(m,0,(UIntPtr)MenuAccess,"密码与验证器…");
+      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"检查与更新…");
 #endif
       Native.AppendMenu(m,0,(UIntPtr)MenuLogout,"退出登录\tCtrl+Alt+Shift+L");
     }
@@ -131,6 +152,8 @@ namespace ClaudeInDocker {
         }
       }
       base.WndProc(ref message);
+      if((message.Msg==0x02E0||message.Msg==0x007E||message.Msg==0x001A)&&IsHandleCreated&&Visible)
+        BeginInvoke((Action)AdjustViewer);
     }
     async void RunClientAction(bool quality) {
       if(view.CoreWebView2==null||!IsTrusted(view.Source.AbsoluteUri))return;
@@ -146,7 +169,7 @@ namespace ClaudeInDocker {
         Bounds=screen;fullscreen=true;
       }else{
         fullscreen=false;FormBorderStyle=FormBorderStyle.Sizable;
-        Bounds=bounds;WindowState=previous;MenuSetup();
+        Bounds=InsideWorkArea(bounds,Screen.FromRectangle(bounds).WorkingArea);WindowState=previous;MenuSetup();
       }
       BindKeys(GetForegroundWindow()==Handle);UpdateNativeLabel();
     }
@@ -174,7 +197,7 @@ namespace ClaudeInDocker {
     void Fail(string message){
       if(IsDisposed)return;
       status.Text=message;view.Visible=false;status.Visible=true;
-      retry.Visible=true;retry.Left=(ClientSize.Width-retry.Width)/2;retry.Top=ClientSize.Height/2+60;retry.BringToFront();
+      retry.Visible=true;PlaceRetry();retry.BringToFront();
     }
     async Task SetUp(){
       Directory.CreateDirectory(PrivateFolder);
@@ -192,7 +215,7 @@ namespace ClaudeInDocker {
       s.IsSwipeNavigationEnabled=false;
       s.IsPinchZoomEnabled=false;
       core.NavigationStarting+=delegate(object sender,CoreWebView2NavigationStartingEventArgs a){
-        if(!IsTrusted(a.Uri))a.Cancel=true;
+        if(!IsTrusted(a.Uri))a.Cancel=true;else ResetClip();
       };
       core.NewWindowRequested+=delegate(object sender,CoreWebView2NewWindowRequestedEventArgs a){a.Handled=true;};
       core.PermissionRequested+=delegate(object sender,CoreWebView2PermissionRequestedEventArgs a){a.State=CoreWebView2PermissionState.Deny;};
@@ -265,11 +288,11 @@ namespace ClaudeInDocker {
           case 12:return "Docker Desktop 暂未就绪。请确认已启动 Linux 容器引擎。";
           case 13:return "未找到完整的 CǐD 桌面。请双击项目目录中的 Setup.cmd。";
           case 14:return "已有另一个目录中的 CǐD 正在使用本机容器，请从原目录启动。";
-          case 15:return "当前 SSH 或公网模式与容器不一致。请运行 cid.cmd doctor 核对。";
-          case 16:return "本机入口验证失败，未发送登录凭据。请运行 cid.cmd check。";
+          case 15:return "当前 SSH 或公网模式与容器不一致。请检查访问设置。";
+          case 16:return "本机入口验证失败，未发送登录凭据。请在控制台检查网络隔离。";
           case 17:return "网关或桌面未就绪。请检查节点和 Docker Desktop，再重新连接。";
-          case 18:return "自动解锁未完成。已保留密钥环。请从 CǐD 控制台检查托管或切换为手动解锁。";
-          default:return "暂时无法启动。请等待安装或更新结束，再运行 cid.cmd doctor。";
+          case 18:return "自动解锁未完成。已保留密钥环。请在控制台查看密钥环设置。";
+          default:return "暂时无法启动。请等安装或更新结束后重试。";
         }
       }
 #endif
@@ -291,13 +314,13 @@ namespace ClaudeInDocker {
         view.Focus();
       }catch(WebView2RuntimeNotFoundException){Fail("请安装 Microsoft Edge WebView2 Runtime。");}
        catch(FileNotFoundException){Fail("本机组件不完整。请双击项目目录中的 Setup.cmd 检查安装。");}
-       catch(Exception e){Fail("无法连接 Claude-in-Docker。请运行 cid.cmd doctor 查看状态。\n"+e.GetType().Name);}
+       catch(Exception){Fail("连接失败。请检查 Docker Desktop 和代理节点，再重试。");}
       finally{busy=false;}
     }
     [STAThread] public static int Main(string[] args){
 #if !CID_LAB
       try{Origin=ReadOrigin();}catch{
-        if(args.Length==0||args[0]!="--self-test")MessageBox.Show("无法确定本机入口。请检查安装目录 .env 中的 CID_LOCAL_PORT。","CǐD");
+        if(args.Length==0||args[0]!="--self-test")MessageBox.Show("无法确定本机入口。请用安装向导检查本机端口。","CǐD");
         return 16;
       }
 #endif
@@ -316,9 +339,9 @@ namespace ClaudeInDocker {
         using(var w=new DesktopWindow())w.Maintenance(false,true);
         return Environment.ExitCode;
       }
-      if(args.Length==1 && args[0]=="--ui-preview"){
+      if(args.Length==1 && (args[0]=="--ui-preview"||args[0]=="--layout-test")){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        AccessCard(true);using(var w=new DesktopWindow()){w.Maintenance(true);w.Backups(null,true);}return 0;
+        return PreviewConsole(args[0]=="--layout-test");
       }
       if(args.Length==1 && args[0]=="--backups-preview"){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
@@ -329,7 +352,7 @@ namespace ClaudeInDocker {
         Directory.CreateDirectory(Path.Combine(Root,"local","qa"));
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         using(var window=new DesktopWindow())window.Dashboard(true,true,null,args[0]=="--console-demo");
-        return 0;
+        return Environment.ExitCode;
       }
       return StartSession(args);
     }

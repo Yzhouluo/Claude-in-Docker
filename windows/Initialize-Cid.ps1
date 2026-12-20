@@ -15,7 +15,9 @@ if($NodeText -and !$NodeFile){
     $original=Read-CidEndpoint (Get-Content -LiteralPath $NodeFile -Raw)
 }else{throw 'Choose either a node file or protected input'}
 if(!$NodeIP){$NodeIP=$original.server}
-if(!(Test-CidIPv4 $NodeIP)){throw 'Supply a trusted public IPv4 address. No bootstrap DNS is sent.'}
+if($original.type -eq 'socks' -and $original.server -ceq 'host.docker.internal'){
+    if($NodeIP -cne $original.server){throw 'Host SOCKS cannot override the gateway'}
+}elseif(!(Test-CidIPv4 $NodeIP)){throw 'Supply a trusted public IPv4 address. No bootstrap DNS is sent.'}
 $relay=Get-CidRelayProfile
 $blocked=if($relay){$relay.Domain}else{'relay.cid.invalid'}
 if($relay -and ($NodeIP -eq $relay.Address -or $original.server -eq $relay.Domain)){throw 'Node cannot be the remote relay'}
@@ -28,16 +30,8 @@ $rendered=$cfg|ConvertTo-Json -Depth 25 -Compress
 if(docker image ls -q claude-in-docker/net:local){
     Test-CidNodeConfig 'local' $rendered $NodeIP
 }
-$pinFile=Join-Path $dir node.pin
-$previous=if(Test-Path $dest){[IO.File]::ReadAllText($dest)}
-try{
-    Write-CidAtomic $dest $rendered
-    Write-CidAtomic $pinFile ($NodeIP+[char]10+$original.server_port+[char]10)
-}catch{
-    if($previous){Write-CidAtomic $dest $previous}
-    elseif([IO.File]::Exists($dest)){[IO.File]::Delete($dest)}
-    throw
-}
+Set-CidNodeFiles $dir $rendered $NodeIP $original.server_port
+if($UpdateNode){return}
 foreach($item in 'desktop-password','relay-backend'){
     $file=Join-Path $dir $item
     $size=if($item -eq 'desktop-password'){24}else{32}

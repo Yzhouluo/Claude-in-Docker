@@ -137,11 +137,27 @@ namespace ClaudeInDocker {
         }
       }
     }
+    static string HistoryFlag {get{return Path.Combine(PrivateFolder,"win-v.enabled");}}
+    static bool IncludeHistory {get{return File.Exists(HistoryFlag);}}
+    static void SaveHistory(bool enabled){
+      Directory.CreateDirectory(PrivateFolder);
+      if(!enabled)File.Delete(HistoryFlag);
+      else if(!IncludeHistory)using(File.Open(HistoryFlag,FileMode.CreateNew,FileAccess.Write)){}
+      if(IncludeHistory!=enabled)throw new IOException();
+    }
+    static void HistoryPolicy(DataObject data,bool allow){
+      data.SetData("CanIncludeInClipboardHistory",false,new MemoryStream(BitConverter.GetBytes(allow?1:0)));
+      data.SetData("CanUploadToCloudClipboard",false,new MemoryStream(new byte[4]));
+      if(!allow)data.SetData("ExcludeClipboardContentFromMonitorProcessing",false,new MemoryStream(new byte[4]));
+    }
     static DataObject ToLocal(ClipItem value,out Bitmap owned){
       owned=null;
       if(value.kind=="text"){
         GuardClip(!String.IsNullOrEmpty(value.text)&&!value.text.Contains("\0")&&Encoding.UTF8.GetByteCount(value.text)<=1048576,"size");
-        return PrivateText(value.text.Replace("\r\n","\n").Replace("\n","\r\n"));
+        var plain=new DataObject();
+        plain.SetText(value.text.Replace("\r\n","\n").Replace("\n","\r\n"),TextDataFormat.UnicodeText);
+        HistoryPolicy(plain,IncludeHistory);
+        return plain;
       }
       var data=new DataObject();
       if(value.kind=="png"){
@@ -155,23 +171,35 @@ namespace ClaudeInDocker {
         }
       }else if(value.kind=="files")StageFiles(value.files,data);
       else throw new ClipError("empty");
-      foreach(string k in new[]{"CanIncludeInClipboardHistory","CanUploadToCloudClipboard","ExcludeClipboardContentFromMonitorProcessing"})
-        data.SetData(k,false,new MemoryStream(new byte[4]));
+      HistoryPolicy(data,value.kind=="png"&&IncludeHistory);
       return data;
     }
-    async Task<HttpClient> ClipConnection(){
+    HttpClient clipClient;
+    string boundSession;
+    int clipEpoch;
+    void ResetClip(){
+      clipEpoch++;clipKey=null;boundSession=null;
+      if(clipClient!=null){clipClient.Dispose();clipClient=null;}
+    }
+    async Task<HttpClient> ClipConnection(string bind,int epoch){
+      GuardClip(clipEpoch==epoch,"focus");
+      if(clipClient!=null&&boundSession==bind)return clipClient;
       var core=view.CoreWebView2;string cookie=null;
       foreach(var item in await core.CookieManager.GetCookiesAsync(Origin+"/")){
         if(item.Name=="cid_local_v1"&&item.IsHttpOnly&&item.Path=="/")cookie=item.Value;
       }
-      var bind=ClipSerializer().Deserialize<string>(await core.ExecuteScriptAsync("sessionStorage.getItem('cid.bind')"));
+      GuardClip(clipEpoch==epoch,"focus");
       foreach(var token in new[]{cookie,bind})GuardClip(token!=null&&Regex.IsMatch(token,@"\A[A-Za-z0-9_-]{43}\z"),"connect");
       var h=new HttpClientHandler{UseProxy=false,AllowAutoRedirect=false,UseCookies=true,CookieContainer=new CookieContainer()};
       h.CookieContainer.Add(new Uri(Origin),new Cookie("cid_local_v1",cookie,"/"));
+      var loopback=ServicePointManager.FindServicePoint(new Uri(Origin),null);
+      loopback.UseNagleAlgorithm=false;
+      loopback.Expect100Continue=false;
       var client=new HttpClient(h){Timeout=TimeSpan.FromSeconds(12),MaxResponseContentBufferSize=WireLimit};
       client.DefaultRequestHeaders.Add("Origin",Origin);
       client.DefaultRequestHeaders.Add("X-Cid-Bind",bind);
-      return client;
+      if(clipClient!=null)clipClient.Dispose();
+      boundSession=bind;clipClient=client;return client;
     }
     static async Task<ClipItem> SendClip(HttpClient client,object payload){
       var json=ClipSerializer();
@@ -187,21 +215,26 @@ namespace ClaudeInDocker {
     }
     readonly System.Threading.SemaphoreSlim clipGate=new System.Threading.SemaphoreSlim(1,1);
     int clipPending;
-    int keyAt;
+    int keyAt,clipSequence;
     string clipKey;
     void WatchClipKey(KeyEventArgs e){
-      if(!e.Control||e.Alt||(e.KeyCode!=Keys.C&&e.KeyCode!=Keys.V))return;
+      bool insert=e.Shift&&e.KeyCode==Keys.Insert&&!e.Control;
+      if(e.Alt||(!insert&&(!e.Control||(e.KeyCode!=Keys.C&&e.KeyCode!=Keys.V))))return;
 #if CID_LAB
       if(clipboardTest)ClipTrace("native key "+e.KeyCode);
 #endif
-      clipKey=(e.KeyCode==Keys.C?"copy":"paste")+(e.Shift?"shift":"");
+      clipKey=(e.KeyCode==Keys.C?"copy":"paste")+(e.Shift&&!insert?"shift":"");
       keyAt=Environment.TickCount;
       string command=clipKey;
+      int epoch=clipEpoch,sequence=++clipSequence;
+      uint revision=GetClipboardSequenceNumber();
       BeginInvoke((Action)(async delegate{
         if(!ClipFocused()||clipKey!=command)return;
         try{
-          string owns=await view.CoreWebView2.ExecuteScriptAsync("!!window.cid?.clipboard?.owns({target:document.activeElement})");
-          if(owns=="true")ClipAction(command);
+          var state=await view.CoreWebView2.ExecuteScriptAsync("window.cid?.clipboard?.owns({target:document.activeElement}) ? sessionStorage.getItem('cid.bind') : null");
+          if(sequence!=clipSequence||epoch!=clipEpoch||state=="null")return;
+          string token=ClipSerializer().Deserialize<string>(state);
+          if(!String.IsNullOrEmpty(token))ClipAction(command,token,revision,epoch);
         }catch(Exception){}
       }));
     }
@@ -256,34 +289,56 @@ namespace ClaudeInDocker {
         if(ClipFocused())await view.CoreWebView2.ExecuteScriptAsync("window.cid?.clipboard?.notice("+ClipSerializer().Serialize(ClipHint(reason))+")");
       }catch(Exception){}
     }
-    async void ClipAction(string command){
+    async Task<ClipItem> ReadForPaste(uint rev){
+      for(int attempt=0;;attempt++){
+        CheckClipFocus();
+        GuardClip(rev==GetClipboardSequenceNumber(),"focus");
+        try{
+          var cb=CurrentClipboard();
+          if(cb!=null){
+            var item=ReadLocal(cb);
+            GuardClip(rev==GetClipboardSequenceNumber(),"focus");
+            return item;
+          }
+        }catch(ExternalException){if(attempt>=4)throw;}
+        GuardClip(attempt<4,"empty");
+        await Task.Delay(8*(attempt+1));
+      }
+    }
+    async void ClipAction(string command,string bind=null,uint revision=0,int epoch=-1){
 #if CID_LAB
       if(clipboardTest)ClipTrace("message "+command+" foreground="+ClipFocused());
 #endif
       if(!ClipFocused()||clipPending>=3)return;
       // Requires a native shortcut plus a foreground desktop input target.
       // There is no WebMessage command that reads or writes the clipboard.
-      bool authorized=clipKey==command && unchecked((uint)(Environment.TickCount-keyAt))<1500;
+      bool authorized=epoch==clipEpoch && bind!=null && clipKey==command && unchecked((uint)(Environment.TickCount-keyAt))<1500;
       clipKey=null;
 #if CID_LAB
       if(clipboardTest)ClipTrace("action "+command+" native="+authorized);
 #endif
       if(!authorized)return;
+#if CID_LAB
+      var latency=System.Diagnostics.Stopwatch.StartNew();
+#endif
       clipPending++;
       await clipGate.WaitAsync();
       Bitmap owned=null;
       try{
         CheckClipFocus();
         bool shift=command.EndsWith("shift");
-        uint rev=GetClipboardSequenceNumber();
-        using(var client=await ClipConnection()){
+        uint rev=revision;
+        var client=await ClipConnection(bind,epoch);
+        {
           CheckClipFocus();
           if(command.StartsWith("paste")){
             GuardClip(rev==GetClipboardSequenceNumber(),"focus");
-            ClipItem source=ReadLocal(CurrentClipboard());
+            ClipItem source=await ReadForPaste(rev);
+            GuardClip(epoch==clipEpoch,"focus");
             await PutClip(client,source,shift);
           }else{
             var result=await SendClip(client,new {op="copy",shift=shift});
+            GuardClip(epoch==clipEpoch,"focus");
             if(result.kind=="none")return;
             CheckClipFocus();
             var data=ToLocal(result,out owned);
@@ -292,14 +347,17 @@ namespace ClaudeInDocker {
           }
         }
 #if CID_LAB
-        if(clipboardTest){testClipCount++;ClipTrace("ok "+testClipCount);}
+        if(clipboardTest){testClipCount++;ClipTrace("ok "+testClipCount+" "+command+" "+latency.ElapsedMilliseconds+"ms");}
 #endif
       }catch(Exception e){
         try{
 #if CID_LAB
           if(clipboardTest)ClipTrace("error "+e.GetType().Name+" "+(e is ClipError?e.Message:""));
 #endif
-          ShowClipError(e is ClipError?e.Message:"");
+          if(epoch==clipEpoch){
+            if(e is HttpRequestException||e is TaskCanceledException||(e is ClipError&&e.Message=="connect"))ResetClip();
+            ShowClipError(e is ClipError?e.Message:"");
+          }
         }catch(Exception){}
       }finally{
 #if CID_LAB
@@ -314,7 +372,7 @@ namespace ClaudeInDocker {
       ExpireFiles();
       var timer=new System.Windows.Forms.Timer{Interval=300000};
       timer.Tick+=delegate{ExpireFiles();};timer.Start();
-      FormClosed+=delegate{timer.Dispose();};
+      FormClosed+=delegate{ResetClip();timer.Dispose();};
     }
   }
 }

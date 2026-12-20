@@ -44,7 +44,11 @@ try{
         if([IO.File]::Exists("$dir/keyring.auto")){[IO.File]::Delete("$dir/keyring.auto")}
     }elseif($Action -eq 'stop'){$desk,$edge=Get-CheckedPair}
     Format-ServiceState $desk
-    Format-ServiceState $edge
+    $netText=(Format-ServiceState $edge) -replace '    ·    1 GiB 上限',''
+    $type=([IO.File]::ReadAllText("$dir/node.json")|ConvertFrom-Json).outbounds[0].type
+    $kind=if([IO.File]::ReadAllLines("$dir/node.pin")[0] -ceq 'host.docker.internal'){'跟随宿主机代理'}
+          elseif($type -eq 'socks'){'专用 SOCKS5'}elseif($type -eq 'trojan'){'Trojan TLS'}else{'VLESS Reality'}
+    "$netText  ·  $kind"
     $managed=Test-Path -LiteralPath "$dir/keyring.auto"
     if(!$managed){'手动解锁'}
     elseif(!$desk.State.Running){'Windows 托管    ·    待启动'}

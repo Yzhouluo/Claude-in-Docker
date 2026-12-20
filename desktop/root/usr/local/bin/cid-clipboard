@@ -201,13 +201,25 @@ def read_clip():
     return dict(kind='text',text=text)
 
 
+# Query the real focused X window directly. A paste checks it three times,
+# including immediately before sending the key. Keep one connection on GTK's
+# main thread instead of spawning an xdotool process for each check.
+x11=c.CDLL('libX11.so.6')
+x11.XOpenDisplay.argtypes=[c.c_char_p]
+x11.XOpenDisplay.restype=c.c_void_p
+x11.XGetInputFocus.argtypes=[c.c_void_p,c.POINTER(c.c_ulong),c.POINTER(c.c_int)]
+xdisplay=x11.XOpenDisplay(None)
+
+
 def active():
-    return subprocess.check_output(['xdotool','getwindowfocus'],timeout=1,stderr=subprocess.DEVNULL).strip()
+    window,revert=c.c_ulong(),c.c_int()
+    check(xdisplay and x11.XGetInputFocus(xdisplay,c.byref(window),c.byref(revert)) and window.value>1,'focus')
+    return window.value
 
 
 def press(key,shift):
     combo=('ctrl+shift+' if shift else 'ctrl+')+key
-    subprocess.run(['xdotool','key','--delay','6',combo],check=True,timeout=1,
+    subprocess.run(['xdotool','key','--delay','2',combo],check=True,timeout=1,
                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
 
@@ -244,7 +256,7 @@ def handle(obj):
         while time.monotonic()<deadline:
             pump()
             if owner_serial!=prev:
-                time.sleep(0.014)
+                time.sleep(0.004)
                 pump()
                 check(active()==window,'focus')
                 result=read_clip()
@@ -253,7 +265,7 @@ def handle(obj):
                     result['ticket']=secrets.token_hex(16)
                     file_ticket=(result['ticket'],owner_serial,time.monotonic()+900)
                 return result
-            time.sleep(0.008)
+            time.sleep(0.003)
         # Ctrl+C may simply interrupt a terminal. Never export a stale clipboard.
         return dict(kind='none')
     check(obj['op']=='put')

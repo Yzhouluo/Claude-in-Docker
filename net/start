@@ -7,7 +7,15 @@ test -c /dev/net/tun || fail tun
 # Only a previously approved public address. No local/Docker DNS bootstrap.
 ip4=$(sed -n '1p' /run/secrets/node_endpoint | tr -d '\r')
 port=$(sed -n '2p' /run/secrets/node_endpoint | tr -d '\r')
+if [ "$ip4" = host.docker.internal ]; then
+  # Use only Docker Desktop's static hosts entry. Never resolve through external DNS.
+  ip4=$(awk '$2 == "host.docker.internal" && $1 ~ /^[0-9]+\./ {print $1;exit}' /etc/hosts)
+  case "$ip4" in 192.168.65.[0-9]|192.168.65.[0-9][0-9]|192.168.65.[0-9][0-9][0-9]) ;; *) fail host-gateway ;; esac
+  case "$port" in ''|*[!0-9]*|2375|2376|3389|5353|5985|5986|13300|14443) fail host-port ;; esac
+  [ "$port" -ge 1024 ] || fail host-port
+else
 case "$ip4" in ''|*[!0-9.]*|0.*|127.*|10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) fail bootstrap ;; esac
+fi
 case "$port" in ''|*[!0-9]*) fail port ;; esac
 [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail port
 [ "$ip4" != "${CID_RELAY_ADDRESS:-}" ] || fail relay-conflict

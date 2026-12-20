@@ -105,6 +105,12 @@ if "relay_target" in globals():
         raise SystemExit("Relay endpoint reachable")
     print("PASS relay DNS and TCP isolation")
     sys.exit(0)
+tcp_only="--tcp-only" in sys.argv
+if "--host-port" in sys.argv:
+    port=int(sys.argv[sys.argv.index("--host-port")+1])
+    jobs["hostProxy"]=lambda:tcp("192.168.65.254",port)
+if tcp_only:
+    print("CID_TCP_ONLY")
 with concurrent.futures.ThreadPoolExecutor(10) as p:
     result=list(p.map(lambda pair:run(*pair),jobs.items()))
 for n,value,ms in result:
@@ -138,14 +144,20 @@ def evaluate(a):
             missing.append(key)
         elif value!=a["tlsIP"]:risks.append("egress")
     same(a["tlsDomain"],"https")
-    for i in (1,2,3):
+    for i in ((1,2) if tcp_only else (1,2,3)):
         k="http"+str(i)
         info=a[k]
         if isinstance(info,list) and len(info)==3:
             require(info[0]==("http/1.1","http/2","http/3")[i-1] and info[1]=="TLSv1.3",k)
             same(info[2],k)
         else:missing.append(k)
-    same(a["webRTC-STUN"],"stun")
+    if tcp_only:
+        # Both UDP probes still run. A successful response is a policy violation.
+        if isinstance(a["http3"],list):risks.append("http3")
+        if isinstance(a["webRTC-STUN"],str) and len(a["webRTC-STUN"])==16 and all(c in "0123456789abcdef" for c in a["webRTC-STUN"]):
+            risks.append("stun")
+    else:
+        same(a["webRTC-STUN"],"stun")
     require(a["gitSSH"]=="OPEN","git")
     require(isinstance(a["claude"],int) and isinstance(a["api"],int),"claude")
     return sorted(set(risks)),sorted(set(missing))

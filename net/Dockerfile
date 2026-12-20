@@ -3,3 +3,4 @@ COPY --chmod=0755 start egress-ready /usr/local/bin/
 COPY filter.nft /etc/cid/filter.nft
 ENTRYPOINT ["/usr/local/bin/start"]
 CMD []
+LABEL io.cid.host-socks="1"

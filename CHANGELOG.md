@@ -1,5 +1,13 @@
 # 版本记录
 
+## [1.7.0](https://github.com/Yzhouluo/Claude-in-Docker/releases/tag/v1.7.0) · 2026-12-21
+
+[发行说明](docs/releases/v1.7.0.md) · [升级步骤](windows/README.md#升级整个-cǐd-版本) · [验收范围](docs/verification.md)
+
+- 控制台和子窗口随显示器缩放、分辨率与可用工作区调整。修复输入框被遮挡、按钮截断、启停状态和长报告显示问题。
+- 停止桌面后可添加、切换和移除节点。支持 Windows SOCKS5、专用 SOCKS5、VLESS TCP Reality 与 Trojan TCP TLS。
+- 优化剪贴板同步，支持粘贴 Win+V 选中的内容。可选将桌面文字和图片加入本机历史，默认关闭。
+
 ## [1.6.0](https://github.com/Yzhouluo/Claude-in-Docker/releases/tag/v1.6.0) · 2026-12-20
 
 [发行说明](docs/releases/v1.6.0.md) · [从 1.5.1 升级](windows/README.md#升级整个-cǐd-版本) · [验收范围](docs/verification.md)

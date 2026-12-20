@@ -4,7 +4,8 @@
   const invoke=name=>send("@SCOPE@"+name);
   const consumed=new Set();
   addEventListener("keydown",e=>{
-    if(!e.isTrusted || !e.ctrlKey || e.altKey || e.metaKey || !["KeyC","KeyV"].includes(e.code) ||
+    if(!e.isTrusted || e.altKey || e.metaKey ||
+      !(e.ctrlKey&&["KeyC","KeyV"].includes(e.code) || !e.ctrlKey&&e.shiftKey&&e.code==="Insert") ||
       !window.cid?.clipboard?.owns(e))return;
     e.preventDefault();e.stopImmediatePropagation();consumed.add(e.code);
     // WebView2 reports these accelerators to WinForms before DOM dispatch.

@@ -86,7 +86,16 @@ try{
         if($mode -eq 'hostrun'){throw 'Network checks expect SSH revocation. Use the worker test for the paired mode.'}
         $anon=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' "http://127.0.0.1:$(Get-CidLocalPort)/"
         if($LASTEXITCODE -or $anon -ne '401'){throw "Local gate response: $anon"}
-        Get-Content -Raw tests/network.py|docker exec -i claude-in-docker-desktop-1 python3 -
+        $probe=@()
+        $outbound=([IO.File]::ReadAllText("$root/local/secrets/node.json")|ConvertFrom-Json).outbounds[0]
+        if($outbound.type -eq 'socks'){
+            $probe+=@('--tcp-only')
+            if([IO.File]::ReadAllLines("$root/local/secrets/node.pin")[0] -ceq 'host.docker.internal'){
+                $probe+=@('--host-port',[int]$outbound.server_port)
+                'CID_HOST_SOCKS'
+            }
+        }
+        Get-Content -Raw tests/network.py|docker exec -i claude-in-docker-desktop-1 python3 - @probe
         if($LASTEXITCODE){throw 'Network verification failed'}
         Test-CidRelayIsolation 'claude-in-docker-net-1'
         return

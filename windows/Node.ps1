@@ -8,7 +8,70 @@ function Test-CidIPv4([string]$Address){
     return ($b[0] -notin 0,10,127 -and $b[0] -lt 224 -and
         $Address -notmatch '^(192\.168|169\.254|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[0-1]\d|12[0-7])|198\.(18|19)|192\.0\.0|192\.0\.2|192\.88\.99|198\.51\.100|203\.0\.113)\.')
 }
+function ConvertTo-CidProxy($Original){
+    $addr=[string]$Original.server
+    $port=[int]$Original.server_port
+    if($port -lt 1 -or $port -gt 65535){throw 'Port'}
+    $out=[ordered]@{type=$Original.type;server=$addr;server_port=$port}
+    if($Original.type -ceq 'socks'){
+        if($Original.version -and $Original.version -cne '5'){throw 'Only SOCKS5'}
+        $out.version='5'
+        # No UDP ASSOCIATE to a dynamically chosen second endpoint.
+        $out.network='tcp'
+        if($addr -cin '127.0.0.1','localhost','host.docker.internal'){
+            if($port -lt 1024 -or $port -in 2375,2376,3389,5353,5985,5986,13300,14443){throw 'Reserved port'}
+            $out.server='host.docker.internal'
+        }
+        if([bool]$Original.username -ne [bool]$Original.password){throw 'Credentials'}
+        if($Original.username){$out.username=[string]$Original.username}
+    }elseif($Original.type -ceq 'trojan'){
+        $sni=[string]$Original.tls.server_name
+        if(!$Original.password -or $Original.tls.enabled -ne $true -or $Original.tls.insecure -or $Original.transport -or
+            $sni -notmatch '^(?:[a-z0-9][a-z0-9-]{0,62}\.)+[a-z][a-z0-9-]{0,62}$'){throw 'Requires Trojan TCP TLS'}
+        $out.tls=[ordered]@{enabled=$true;server_name=$sni}
+    }else{throw 'Protocol'}
+    if($Original.password){$out.password=[string]$Original.password}
+    foreach($field in $out.username,$out.password){
+        if($field -and ($field -match '[\x00-\x1f\x7f]|__CID_NODE_V4__' -or [Text.Encoding]::UTF8.GetByteCount($field) -gt 255)){throw 'Credentials'}
+    }
+    if($out.server -cne '__CID_NODE_V4__' -and !(Test-CidIPv4 $out.server) -and
+        ($out.server.Length -gt 253 -or $out.server -notmatch '^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,62}$')){throw 'Endpoint'}
+    return $out
+}
+function Read-CidProxyUri([uri]$u){
+    $auth=$u.UserInfo
+    if($auth -match '%(?![a-f0-9]{2})'){throw 'Invalid encoding'}
+    if($u.Scheme -in 'socks','socks5'){
+        if($u.Query){throw 'Unexpected options'}
+        $name=$pass=''
+        if($auth){
+            if($auth.Contains(':')){
+                $a=$auth.Split(':',2)
+                $name=[uri]::UnescapeDataString($a[0]);$pass=[uri]::UnescapeDataString($a[1])
+            }else{
+                $b=[uri]::UnescapeDataString($auth).Replace('-','+').Replace('_','/')
+                $b+='='*((4-$b.Length%4)%4)
+                $decoded=[Text.UTF8Encoding]::new($false,$true).GetString([Convert]::FromBase64String($b))
+                $name,$pass=$decoded.Split(':',2)
+            }
+            if(!$name -or !$pass){throw 'Credentials'}
+        }
+        return ConvertTo-CidProxy @{type='socks';server=$u.Host;server_port=$u.Port;username=$name;password=$pass}
+    }
+    $q=@{}
+    if($u.Query){
+        foreach($v in $u.Query.TrimStart('?').Split('&')){
+            $key,$value=$v.Split('=',2)
+            if($key -notin 'sni','security','type','allowInsecure' -or $q.ContainsKey($key) -or !$value){throw 'Invalid TLS option'}
+            $q[$key]=[uri]::UnescapeDataString($value)
+        }
+    }
+    if($q.security -notin $null,'tls' -or $q.type -notin $null,'tcp','raw' -or $q.allowInsecure -notin $null,'0','false'){throw 'Invalid TLS'}
+    $sni=if($q.sni){$q.sni}else{$u.Host}
+    return ConvertTo-CidProxy @{type='trojan';server=$u.Host;server_port=$u.Port;password=[uri]::UnescapeDataString($auth);tls=@{enabled=$true;server_name=$sni}}
+}
 function ConvertTo-CidEndpoint($Original){
+    if($Original.type -cin 'socks','trojan'){return ConvertTo-CidProxy $Original}
     $uuid=[guid]::Empty
     $addr=[string]$Original.server
     if($addr -ne '__CID_NODE_V4__' -and !(Test-CidIPv4 $addr) -and
@@ -24,8 +87,8 @@ function ConvertTo-CidEndpoint($Original){
     $fp=if($tls.utls.fingerprint){[string]$tls.utls.fingerprint}else{'chrome'}
     if($fp -cnotin 'chrome','firefox','edge','safari','ios','android','random','randomized'){throw 'Unsupported client'}
     $safe=[ordered]@{type='vless';server=$addr;server_port=[int]$Original.server_port;uuid=$uuid.ToString('D');flow=[string]$Original.flow;
-       tls=[ordered]@{enabled=$true;server_name=[string]$tls.server_name;utls=@{enabled=$true;fingerprint=$fp};
-            reality=@{enabled=$true;public_key=[string]$tls.reality.public_key;short_id=[string]$tls.reality.short_id}}}
+       tls=[ordered]@{enabled=$true;server_name=[string]$tls.server_name;utls=[ordered]@{enabled=$true;fingerprint=$fp};
+            reality=[ordered]@{enabled=$true;public_key=[string]$tls.reality.public_key;short_id=[string]$tls.reality.short_id}}}
     if($Original.packet_encoding){$safe.packet_encoding=[string]$Original.packet_encoding}
     return $safe
 }
@@ -35,14 +98,15 @@ function Read-CidEndpoint([string]$Content){
         $text=$Content.Trim()
         if($text.StartsWith('{')){
             $data=$text |ConvertFrom-Json -AsHashtable -Depth 32
-            $possible=if($data.type -eq 'vless'){@($data)}else{@($data.outbounds |Where-Object {$_.type -eq 'vless'})}
+            $possible=if($data.type -in 'vless','trojan','socks'){@($data)}else{@($data.outbounds |Where-Object {$_.type -in 'vless','trojan','socks'})}
             if(@($possible).Count -ne 1){throw 'Need one endpoint'}
             return ConvertTo-CidEndpoint @($possible)[0]
         }
         $text=$text.Replace('vless\://','vless://').Replace('\.','.')
         if($text -match '[\x00-\x20\\]' -or $text.Length -gt 8192){throw 'Invalid characters'}
         $u=[uri]::new($text,[UriKind]::Absolute)
-        if($u.Scheme -ne 'vless' -or $u.AbsolutePath -notin '','/' -or $u.Port -lt 1){throw 'Not VLESS'}
+        if($u.Scheme -notin 'vless','socks','socks5','trojan' -or $u.AbsolutePath -notin '','/' -or $u.Port -lt 1){throw 'Unsupported URI'}
+        if($u.Scheme -ne 'vless'){return Read-CidProxyUri $u}
         $q=@{}
         foreach($part in $u.Query.TrimStart('?').Split('&')){
             $pair=$part.Split('=',2)
@@ -52,7 +116,7 @@ function Read-CidEndpoint([string]$Content){
         if($q.security -cne 'reality' -or $q.type -notin $null,'tcp','raw' -or $q.encryption -notin $null,'none' -or $q.headerType -notin $null,'none'){throw 'Unsupported transport'}
         return ConvertTo-CidEndpoint @{type='vless';server=$u.Host;server_port=$u.Port;uuid=$u.UserInfo;flow=$q.flow;packet_encoding=$q.packetEncoding;
            tls=@{enabled=$true;server_name=$q.sni;utls=@{fingerprint=$q.fp};reality=@{enabled=$true;public_key=$q.pbk;short_id=$q.sid}}}
-    }catch{throw '无法识别节点。请提供一个 VLESS TCP Reality 链接或单节点 sing-box JSON，并核对地址、端口、SNI 和 Reality 参数。'}
+    }catch{throw '无法识别节点。请提供SOCKS5、VLESS TCP Reality、Trojan TCP TLS 链接或单节点 sing-box JSON。'}
 }
 function Resolve-CidPin([string]$Domain){
     if(Test-CidIPv4 $Domain){return $Domain}
@@ -82,8 +146,10 @@ function New-CidNodeProfile($Original,[ValidateSet('Cloudflare','Quad9')][string
     $budget=if($BackupDNS -eq 'Quad9'){'8s'}else{'5s'}
     $retry=if($BackupDNS -eq 'Quad9'){'5s'}else{'3s'}
     # Copy the dial parameters only, never other proxies, listeners or routes.
-    $node=[ordered]@{type='vless';tag='dedicated';server='__CID_NODE_V4__';server_port=[int]$original.server_port;uuid=$original.uuid;flow=$original.flow;tls=$original.tls;routing_mark=1933}
-    if($original.packet_encoding){$node.packet_encoding=$original.packet_encoding}
+    $node=ConvertTo-CidEndpoint $Original
+    $node.server='__CID_NODE_V4__'
+    $node.tag='dedicated'
+    $node.routing_mark=1933
     $cfg=[ordered]@{
      log=@{level='error';timestamp=$true}
      dns=@{
@@ -105,10 +171,29 @@ function New-CidNodeProfile($Original,[ValidateSet('Cloudflare','Quad9')][string
      outbounds=@($node)
      route=@{auto_detect_interface=$true;rules=@(@{port=53;action='hijack-dns'},@{port=853;action='reject'},@{action='sniff';timeout='500ms'},@{domain=@($blocked);action='reject'},@{protocol='dns';action='hijack-dns'},@{ip_is_private=$true;action='reject'});final='dedicated'}
     }
+    if($node.type -eq 'socks'){$cfg.route.rules+=@{network='udp';action='reject'}}
     return $cfg
 }
+function Set-CidNodeFiles([string]$dir,[string]$rendered,[string]$ip,[int]$port){
+    $dest=Join-Path $dir node.json
+    $pinFile=Join-Path $dir node.pin
+    $previous=if(Test-Path $dest){[IO.File]::ReadAllText($dest)}
+    try {
+        Write-CidAtomic $dest $rendered
+        Write-CidAtomic $pinFile ($ip+[char]10+$port+[char]10)
+    }catch{
+        if($previous){Write-CidAtomic $dest $previous}
+        elseif([IO.File]::Exists($dest)){[IO.File]::Delete($dest)}
+        throw
+    }
+}
 function Test-CidNodeConfig([string]$Tag,[string]$Config,[string]$IP){
-    if($Tag -cnotmatch '^(local|setup-[a-f0-9]{12})$' -or !(Test-CidIPv4 $IP) -or !$Config.Contains('__CID_NODE_V4__')){
+    if($IP -ceq 'host.docker.internal'){
+        $o=($Config|ConvertFrom-Json).outbounds[0]
+        if($o.type -cne 'socks' -or $o.version -cne '5' -or $o.network -cne 'tcp'){throw 'Host requires SOCKS5 TCP'}
+        $IP='192.168.65.254' # Offline syntax check only. net resolves /etc/hosts at startup.
+    }elseif(!(Test-CidIPv4 $IP)){throw 'Public IPv4 required'}
+    if($Tag -cnotmatch '^(local|setup-[a-f0-9]{12})$' -or !$Config.Contains('__CID_NODE_V4__')){
         throw 'Invalid local node validation input'
     }
     # Only stdin carries the config. Neither the checker nor its parser errors

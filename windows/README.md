@@ -23,7 +23,7 @@ if ($want.Count -ne 1 -or ($want[0] -split '  ')[0] -ne (Get-FileHash -LiteralPa
 1. 在 x64 Windows 上安装并打开 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)，接受其协议，确认 Linux 引擎已经就绪。需要 WSL 2 后端和 Compose 2.24.4 或更高版本。Windows 客户端依赖 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)、系统自带的 .NET Framework 4.x 64 位编译器和 `curl.exe`。
 2. 选择一个由可信用户管理、可写的本地短路径。安装目录本身就是运行目录，请完整解压后保留。下载自其他设备时先核对来源与 SHA-256。不要把新包覆盖到已有实例的 `local`、`.env` 或 `dist` 上。
 3. Windows x64 包双击 **CID-Setup.exe**。独立源码包双击 **Setup.cmd**，会用 Windows 编译器生成同一向导。已有 PowerShell 7.4+ x64 时可直接使用，缺少时向导下载并校验便携版到 `local\tools\shell`。本机安装无需 Git、Python、单独的 Ubuntu 发行版或第二个 Docker 服务。
-4. 输入一个 **VLESS TCP Reality** 节点。可选择 sing-box 单出站 JSON、单行文本文件或直接粘贴链接。安装器只提取拨号字段。节点不能与公网中转使用同一个地址。完整链接不会作为命令行参数传给脚本。
+4. 选择 **SOCKS5、VLESS TCP Reality 或 Trojan TCP TLS** 节点。宿主机模式请参阅[网络说明](../net/README.md#管理节点)。可选择 sing-box 单出站 JSON、单行文本文件或直接粘贴链接。安装器只提取拨号字段。节点不能与公网中转使用同一个地址。完整链接不会作为命令行参数传给脚本。
 5. 节点为域名时，优先填写服务商提供的可信公网 IPv4。勾选 **自动解析一次并固定地址** 时，向导经 Windows 网络向 Cloudflare 发送节点域名，固定本次得到的地址。备用解析器可改用 Quad9，见 [DNS 路径](../net/README.md)。日常使用和构建下载的网络路径不同。
 6. 需要时选择 **使用中科大 Debian 镜像**。默认尝试 NVIDIA 硬编并在桌面启动失败时尝试 CPU。选择 **仅使用 CPU** 可不分配 GPU。点 **开始安装**，等待下载、校验、构建和实际联网检查完成。
 7. 点击 **打开控制台**。以后只需双击 **Claude-in-Docker · CǐD**。先在 **密钥环设置** 选择是否由 Windows 托管，也可留待首次打开 Chrome 或 Claude 时手动设置。需要浏览器密码时选择 **密码与验证器**，用原生客户端时直接点 **打开桌面**。
@@ -109,7 +109,9 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ### 升级整个 CǐD 版本
 
-**从 1.5.1 升级到 1.6.0** 时，保留原有端口。原 `.env` 没有 `CID_LOCAL_PORT` 时继续使用 13300，无需手动添加。旧客户端没有托盘菜单时，关闭桌面和控制台窗口即可。第 4 步会更新唯一的 **Claude-in-Docker · CǐD** 快捷方式，并移除指向本安装的旧控制台快捷方式。此后双击先打开控制台。控制台中的 **检查与更新** 负责桌面应用，升级 CǐD 本身仍需以下步骤。
+**从 1.6.0 升级到 1.7.0** 请完成以下四步，同时更新网络镜像、桌面和客户端。旧版网络容器不支持 Windows SOCKS5。升级后仍使用原节点，切换前请先在控制台停止桌面。
+
+**从 1.5.1 升级** 时，保留原有端口。原 `.env` 没有 `CID_LOCAL_PORT` 时继续使用 13300，无需手动添加。旧客户端没有托盘菜单时，关闭桌面和控制台窗口即可。第 4 步会更新唯一的 **Claude-in-Docker · CǐD** 快捷方式，并移除指向本安装的旧控制台快捷方式。此后双击先打开控制台。控制台中的 **检查与更新** 负责桌面应用，升级 CǐD 本身仍需以下步骤。
 
 1. 先读目标版本的 [发布记录](../CHANGELOG.md)。在原目录检查 `.\cid.cmd doctor`，保存桌面文件，从托盘选择 **退出客户端**。执行 `.\cid.cmd system backup` 并核对新恢复点。操作可能关闭应用。另行备份安装目录、私有凭据、密钥环恢复密码及重要文件。只有 1.5 及以上版本提供系统恢复点。
 2. Git 安装请在干净工作树核对并切换到目标标签。ZIP 安装先校验，再解压到临时目录，比较后将发布包中的项目文件更新到原目录。若改过 `desktop/packages.list`，先合并本地增补。不要以镜像同步方式删除未包含在发行包中的文件。保留原 `local/`、`.env`、`dist/`、Docker 卷和本地镜像。不要在临时目录另行安装。
@@ -145,7 +147,7 @@ pwsh -NoProfile -File .\windows\Setup.ps1 -NodeFile $NodeConfig -NodeIP $NodeIPv
 .\cid.cmd check
 ```
 
-向导和脚本使用同一个安装流程。GnuPG、编译器和链接器由短时构建容器提供。签名验证和本地编译时使用独立的无网络容器。Chrome 与 Claude Desktop 通过发布索引签名和包摘要验证，Selkies、Node.js、Go、便携 PowerShell、WebView2 SDK 固定摘要，Claude Code 按发行清单核对。`CID_FETCH_PROXY` 可为部分构建下载指定 Windows 回环代理，运行中的桌面始终使用专用节点。
+向导和脚本使用同一个安装流程。GnuPG、编译器和链接器由短时构建容器提供。签名验证和本地编译时使用独立的无网络容器。Chrome 与 Claude Desktop 通过发布索引签名和包摘要验证，Selkies、Node.js、Go、便携 PowerShell、WebView2 SDK 固定摘要，Claude Code 按发行清单核对。`CID_FETCH_PROXY` 可为部分构建下载指定 Windows 回环代理，运行中的桌面使用控制台选定的节点。
 
 更新 Windows 客户端前先从托盘退出，运行 `.\windows\client\Build-Client.ps1 -Shortcut`。重新生成图标可用 `.\windows\client\Build-Icon.ps1`。开发机在独立 Git 工作树运行 `.\windows\Build-Release.ps1`，会重新生成源码包和 Windows 安装包及其校验文件。压缩包不含镜像、本机凭据、用户资料、私有节点或预装第三方软件包，首次构建仍需联网。
 
