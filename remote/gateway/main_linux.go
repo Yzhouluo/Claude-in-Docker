@@ -8,10 +8,13 @@ import (
 	"syscall"
 )
 
-// The isolated test binary sets this at build time. No runtime override.
-var localAuthority = "127.0.0.1:13300"
-
 func main() {
+	if port, ok := os.LookupEnv("CID_LOCAL_PORT"); ok {
+		localAuthority = loopbackAuthority(port)
+		if localAuthority == "" {
+			log.Fatal("invalid local port")
+		}
+	}
 	const dir = "/run/secrets"
 	// PR_SET_DUMPABLE affects the process, including all Go threads.
 	if _, _, e := syscall.Syscall(syscall.SYS_PRCTL, 4, 0, 0); e != 0 {

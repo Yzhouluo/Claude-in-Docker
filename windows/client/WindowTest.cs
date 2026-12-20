@@ -27,7 +27,7 @@ namespace ClaudeInDocker {
       }
 
       File.AppendAllText(Path.Combine(Root,"local","qa","keytrace.log"),key+" registered="+registeredScreen+"/"+registeredDashboard+" active="+(Form.ActiveForm==this)+" foreground="+(GetForegroundWindow()==Handle)+" focused="+view.ContainsFocus+"\n");
-      if(GetForegroundWindow()!=Handle)throw new Exception("foreground");
+      if(GetForegroundWindow()!=Handle||!view.ContainsFocus)throw new InvalidOperationException("foreground");
       SendKeys.SendWait(key);await Task.Delay(750);
     }
     async Task WindowTest(){
@@ -56,6 +56,7 @@ namespace ClaudeInDocker {
         stage="sidebar console";
         await ClickTest("console");
         if(consoleCount!=1)throw new Exception();
+        await session.ReturnToTestDesktop();
         stage="exit";
         await ClickTest("fullscreen");
         if(fullscreen||FormBorderStyle!=FormBorderStyle.Sizable)throw new Exception();
@@ -74,15 +75,17 @@ namespace ClaudeInDocker {
         stage="ctrl alt home";
         await KeyTest("^%{HOME}");
         if(consoleCount!=2)throw new Exception();
+        await session.ReturnToTestDesktop();
         stage="alt space";
         await KeyTest("% ");
         if(consoleCount!=3)throw new Exception();
+        await session.ReturnToTestDesktop();
         stage="restore";
         await KeyTest("{F11}");
         if(fullscreen || await core.ExecuteScriptAsync("window.testKeys")!="0")throw new Exception();
         File.WriteAllText(log,"PASS sidebar enter/console/exit, F11, Ctrl+Alt+Home, Alt+Space, F11 restore, 0 guest shortcuts");
-      }catch(Exception e){File.WriteAllText(log,"FAIL "+stage+" "+e.GetType().Name+" bind "+registeredScreen+"/"+registeredDashboard+" count "+consoleCount);}
-      finally{Close();}
+      }catch(Exception e){Environment.ExitCode=23;File.WriteAllText(log,"FAIL "+stage+" "+e.GetType().Name+" bind "+registeredScreen+"/"+registeredDashboard+" count "+consoleCount);}
+      finally{session.Quit();}
     }
   }
 }

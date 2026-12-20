@@ -35,11 +35,46 @@ function Install-CidCandidate([string]$Tag,[bool]$Cpu){
     }
     Invoke-CidChange -Action apply -Mode $mode -Cpu $Cpu -Release $new
 }
+function Get-CidAppVersions {
+    $desk=Get-CidDesktop
+    if(!$desk -or $desk.State.Health.Status -ne 'healthy'){throw 'Start the desktop to check versions'}
+    $rows=Get-Content -Raw ./desktop/root/usr/local/bin/cid-updates | docker exec --user 1000:1000 -i $desk.Id /usr/bin/python3 -I - --json
+    if($LASTEXITCODE){throw 'Version check failed'}
+    $rows=$rows|ConvertFrom-Json
+    if($rows.Count -ne 3 -or ($rows.key -join ',') -cne 'desktop,cli,chrome'){throw 'Invalid version report'}
+    return $rows
+}
+function Update-CidApplications([bool]$Cpu) {
+    $before=@(Get-CidAppVersions)
+    if('error' -in $before.state -or 'ahead' -in $before.state){throw 'Unconfirmed stable versions'}
+    if('update' -notin $before.state){'CID_ALREADY_CURRENT';return}
+    'CID_STAGE download'
+    & ./windows/Fetch-Assets.ps1 -Only all -Proxy $Proxy
+    # Refuse stale mirrors and changed release indexes. Do not pass guest data to a command.
+    foreach($item in $before){
+        $version=(Get-Content -Raw -LiteralPath ("./desktop/cache/"+$item.key+".version")).Trim()
+        if($item.latest -cne $version){throw 'Stable versions changed'}
+    }
+    'CID_STAGE build'
+    New-CidCandidate
+    $digest=Get-CidDigest 'claude-in-docker/desktop:candidate'
+    $probe='set -eu; dpkg-query -W claude-desktop google-chrome-stable; claude --version'
+    $versions=@(docker run --pull never --rm --read-only --network none --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp:rw,noexec,nosuid,nodev -e HOME=/tmp --entrypoint /bin/sh $digest -ec $probe)
+    if($LASTEXITCODE -or $versions.Count -ne 3 -or ($versions[0] -split '\s+')[-1] -cne $before[0].latest -or
+       ($versions[1] -split '\s+')[-1] -cne $before[2].latest -or ($versions[2] -split '\s+')[0] -cne $before[1].latest){
+        throw 'Unexpected candidate versions'
+    }
+    'CID_STAGE switch'
+    Invoke-CidChange -Action apply -Mode (Get-CidMode) -Cpu $Cpu -Release $digest
+    'CID_UPDATED'
+}
 function Invoke-CidApps([string]$Command,[string]$Package){
     $file=Join-Path $root desktop/packages.list
     $original=[IO.File]::ReadAllText($file)
     $names=@($original -split '\r?\n'|Where-Object {$_ -and !$_.StartsWith('#')})
     switch($Command){
+        'versions' { @(Get-CidAppVersions)|ConvertTo-Json -Compress;return }
+        'refresh' { Update-CidApplications $Cpu;return }
         'list' {
             'Additional Debian packages'
             $names

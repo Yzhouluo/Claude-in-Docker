@@ -18,10 +18,22 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
+
+// Relay builds pin this to the installation. Legacy desktops use the default.
+var localAuthority = "127.0.0.1:13300"
+
+func loopbackAuthority(port string) string {
+	n, err := strconv.Atoi(port)
+	if err != nil || strconv.Itoa(n) != port || (n != 13300 && (n < 20000 || n >= 49000)) {
+		return ""
+	}
+	return "127.0.0.1:" + port
+}
 
 //go:embed login.html
 var loginHTML []byte
@@ -391,7 +403,7 @@ func (g *gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func newProxy(remote bool, backend, socket string) http.Handler {
 	tr := &http.Transport{Proxy: nil, DisableCompression: true, MaxIdleConnsPerHost: 12, ResponseHeaderTimeout: 20 * time.Second, IdleConnTimeout: time.Minute}
-	target, _ := url.Parse("http://127.0.0.1:13300")
+	target, _ := url.Parse("http://" + localAuthority)
 	if !remote {
 		target, _ = url.Parse("http://localhost")
 		tr.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {

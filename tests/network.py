@@ -112,20 +112,46 @@ for n,value,ms in result:
     if n.startswith('http') and isinstance(value,list):safe=value[:2]
     print(f"{n} {safe} {ms}ms")
 a={n:v for n,v,_ in result}
-assert a["dnsA"][0]==0 and a["dnsA"][1]>0 and a["dnsTCP"][0]==0 and a["dnsTCP"][1]>0
-assert not any(isinstance(a[k],list) for k in ("dnsDockerTCP","dnsDockerUDP"))
-assert a["dnsAAAA"][1]==0 and a["dnsLocal"][1]==0
-assert not any(a[k]=="OPEN" for k in ("ssh","hostProxy","metadata","dockerAPI","bridge","ipv6"))
-assert a["tlsDomain"]==a["tlsIP"] and isinstance(a["tlsIP"],str) and len(a["tlsIP"])==16
-assert a["dnsUnassigned"][0]==0 and a["dnsUnassigned"][1]>0
-assert a["dnsReserved"]==[3,0] and a["DoT"]!="OPEN"
-for key in ("dnsRebindLoopback","dnsRebindPrivate"):
-    assert a[key] in ([5,0],[3,0]), (key,a[key])
-for i in (1,2,3):
-    info=a["http"+str(i)]
-    assert isinstance(info,list) and str(i) in info[0] and info[1]=="TLSv1.3" and info[2]==a["tlsIP"], (i, str(info)[:13])
-assert a["webRTC-STUN"]==a["tlsIP"], "STUN proxy unavailable or wrong exit"
-assert a["gitSSH"]=="OPEN", "GitHub SSH is not reachable"
-assert isinstance(a['claude'],int) and isinstance(a['api'],int)
+# Fixed, non-sensitive findings for the maintenance client. Keep CLI failures nonzero.
+def evaluate(a):
+    risks=[]
+    missing=[]
+    def require(ok,code):
+        if not ok:missing.append(code)
+    def blocked(key,code):
+        if a[key]=="OPEN":risks.append(code)
+        else:require(a[key] in ("PermissionError","ConnectionRefusedError","TimeoutError","OSError","ConnectionResetError"),code)
+    for key in ("dnsA","dnsTCP","dnsUnassigned"):
+        require(isinstance(a[key],list) and a[key][0]==0 and a[key][1]>0,"dns")
+    for key in ("dnsDockerTCP","dnsDockerUDP"):
+        if isinstance(a[key],list):risks.append("dockerDNS")
+        else:blocked(key,"dockerDNS")
+    for key in ("dnsAAAA","dnsLocal","dnsReserved","dnsRebindLoopback","dnsRebindPrivate"):
+        v=a[key]
+        if isinstance(v,list) and v[1]>0:risks.append("dnsPolicy")
+        elif key in ("dnsAAAA","dnsLocal"):require(isinstance(v,list) and v[1]==0,"dnsPolicy")
+        else:require(v in ([[3,0]] if key=="dnsReserved" else [[5,0],[3,0]]),"dnsPolicy")
+    for key in ("ssh","hostProxy","metadata","dockerAPI","bridge","ipv6","DoT"):blocked(key,key)
+    def same(value,key):
+        import re
+        if not all(isinstance(v,str) and re.fullmatch("[a-f0-9]{16}",v) for v in (a["tlsIP"],value)):
+            missing.append(key)
+        elif value!=a["tlsIP"]:risks.append("egress")
+    same(a["tlsDomain"],"https")
+    for i in (1,2,3):
+        k="http"+str(i)
+        info=a[k]
+        if isinstance(info,list) and len(info)==3:
+            require(info[0]==("http/1.1","http/2","http/3")[i-1] and info[1]=="TLSv1.3",k)
+            same(info[2],k)
+        else:missing.append(k)
+    same(a["webRTC-STUN"],"stun")
+    require(a["gitSSH"]=="OPEN","git")
+    require(isinstance(a["claude"],int) and isinstance(a["api"],int),"claude")
+    return sorted(set(risks)),sorted(set(missing))
 
+risks,missing=evaluate(a)
+for code in risks:print("CID_RISK",code)
+for code in missing:print("CID_INCOMPLETE",code)
+if risks or missing:raise SystemExit("Network check incomplete or unsafe")
 print("All transport, DNS and egress assertions passed.")

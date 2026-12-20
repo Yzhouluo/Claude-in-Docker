@@ -49,14 +49,14 @@ try{
         # and loopback address. Never tag, mount or recreate a real project.
         $text=$text.Replace('claude-in-docker',$tag)
         if($file -eq 'compose.yaml'){
-            $text=$text.Replace('127.0.0.1:13300:3000','127.0.0.1:13306:3000')
+            $text=$text.Replace('127.0.0.1:${CID_LOCAL_PORT:-13300}:3000','127.0.0.1:13306:3000')
             $text=$text.Replace("    ipam:\n      config:\n        - subnet: 172.30.245.0/28".Replace('\n',[string][char]10),'')
             $text=$text.Replace('./local/secrets/node.',($source.Replace('\','/')+'/local/secrets/node.'))
-            if($text.Contains('172.30.245.0') -or $text.Contains('127.0.0.1:13300:')){throw 'Unsafe drill network'}
+            if($text.Contains('172.30.245.0') -or $text.Contains('127.0.0.1:${CID_LOCAL_PORT:-13300}:')){throw 'Unsafe drill network'}
         }
         if($file -eq 'windows/Runtime.ps1'){
-            $text=$text.Replace("HostPort -ne '13300'","HostPort -ne '13306'")
-            $text=$text.Replace('http://127.0.0.1:13300/',"-H 'Host: 127.0.0.1:13300' http://127.0.0.1:13306/")
+            $text=$text.Replace('HostPort -ne [string](Get-CidLocalPort)',"HostPort -ne '13306'")
+            $text=$text.Replace('"http://127.0.0.1:$(Get-CidLocalPort)/"',"-H 'Host: 127.0.0.1:13300' http://127.0.0.1:13306/")
         }
         [IO.File]::WriteAllText($dst,$text,$utf)
     }

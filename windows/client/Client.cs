@@ -36,7 +36,16 @@ namespace ClaudeInDocker {
     const string MutexName=@"Local\ClaudeInDockerInputTest";
 #else
     const string TitleText="CǐD · Claude-in-Docker";
-    const string Origin="http://127.0.0.1:13300";
+    static string Origin;
+    static string ReadOrigin(){
+      string path=Path.Combine(Root,".env"),port=null;
+      if(File.Exists(path))foreach(string line in File.ReadAllLines(path)){
+        if(!System.Text.RegularExpressions.Regex.IsMatch(line,@"(?i)^\s*(export\s+)?CID_LOCAL_PORT\b"))continue;
+        if(port!=null||!System.Text.RegularExpressions.Regex.IsMatch(line,@"^CID_LOCAL_PORT=(13300|[23][0-9]{4}|4[0-8][0-9]{3})$"))throw new InvalidDataException();
+        port=line.Substring("CID_LOCAL_PORT=".Length);
+      }
+      return "http://127.0.0.1:"+(port??"13300");
+    }
     const string FolderName="secrets";
     const string ProfileName="client";
     const string MutexName=@"Local\ClaudeInDockerDesktop";
@@ -103,21 +112,21 @@ namespace ClaudeInDocker {
       Native.AppendMenu(m,0,(UIntPtr)MenuLogout,"退出登录\tCtrl+Alt+Shift+L");
     }
     protected override void WndProc(ref Message message) {
+      if(message.Msg==0x001c&&message.WParam==IntPtr.Zero)BindKeys(false);
       if(message.Msg==0x0006)BindKeys((message.WParam.ToInt64()&0xffff)!=0);
       if(message.Msg==0x0312 && Enabled && GetForegroundWindow()==Handle){
         int id=message.WParam.ToInt32();
         if(id==HotScreen){BeginInvoke((Action)ToggleScreen);return;}
         if(id==HotDashboard||id==HotSpace){BeginInvoke((Action)OpenDashboard);return;}
       }
-      if(message.Msg==ConnectMessage&&IsHandleCreated){BeginInvoke((Action)(async delegate{await Connect();}));return;}
       if(message.Msg==0x0112){
         switch(message.WParam.ToInt32()&0xfff0){
           case MenuDashboard:BeginInvoke((Action)OpenDashboard);return;
           case MenuQuality:RunClientAction(true);return;
           case MenuFullscreen:ToggleScreen();return;
           case MenuReconnect:BeginInvoke((Action)(async delegate{await Connect();}));return;
-          case MenuAccess:BeginInvoke((Action)(()=>AccessCard()));return;
-          case MenuTools:BeginInvoke((Action)(()=>Maintenance()));return;
+          case MenuAccess:BeginInvoke((Action)(()=>session.ShowConsole("credentials")));return;
+          case MenuTools:BeginInvoke((Action)(()=>session.ShowConsole("maintenance")));return;
           case MenuLogout:RunClientAction(false);return;
         }
       }
@@ -246,7 +255,7 @@ namespace ClaudeInDocker {
       return null;
 #else
       // No commands from the page, no automatic image replacement or profile reset.
-      var p=new ProcessStartInfo(Shell(),"-NoLogo -NoProfile -NonInteractive -File \""+Path.Combine(Root,@"windows\Ensure-Desktop.ps1")+"\"");
+      var p=new ProcessStartInfo(Shell(),"-NoLogo -NoProfile -NonInteractive -File \""+Path.Combine(Root,@"windows\Ensure-Desktop.ps1")+"\" -ExpectedPort "+new Uri(Origin).Port);
       p.WorkingDirectory=Root;p.UseShellExecute=false;p.CreateNoWindow=true;
       using(var job=Process.Start(p)){
         job.WaitForExit();
@@ -285,56 +294,13 @@ namespace ClaudeInDocker {
        catch(Exception e){Fail("无法连接 Claude-in-Docker。请运行 cid.cmd doctor 查看状态。\n"+e.GetType().Name);}
       finally{busy=false;}
     }
-    void Maintenance(bool preview=false){
-      using(var f=new Form()){
-        StyleDialog(f,"维护与更新",660,448);
-        LabelAt(f,"维护与更新",24,14,546,40,16,Ink,true);
-        LabelAt(f,"查看运行版本，检查网络，或准备下一次应用更新。",25,55,604,28,9.5f,Quiet);
-        var choose=new ComboBox{Left=25,Top=105,Width=430,DropDownStyle=ComboBoxStyle.DropDownList,Font=new Font("Microsoft YaHei UI",10f)};
-        choose.Items.AddRange(new object[]{"状态与版本","网络和隔离检查","准备 Chrome 更新","准备 Claude Desktop 更新","准备 Claude Code 稳定版更新","准备全部应用更新","备份并应用已准备的版本"});
-        choose.SelectedIndex=0;
-        var run=ActionAt(f,"开始检查",471,98,164,true);
-        var box=new Panel{Left=25,Top=156,Width=610,Height=225,BackColor=Color.White,Padding=new Padding(14)};
-        var result=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BorderStyle=BorderStyle.None,
-          BackColor=Color.White,ForeColor=Ink,Text=preview?"Chrome    159.0\r\nClaude Code    2.1\r\n桌面运行正常，网络已连接。":"选择一项操作，然后点击右侧按钮。准备更新会下载软件并在后台构建候选镜像。"};
-        f.Controls.Add(choose);box.Controls.Add(result);f.Controls.Add(box);
-        LabelAt(f,"检查与准备不会关闭桌面。应用更新前请保存工作。",25,391,610,39,9,Quiet);
-        f.Shown+=delegate{FitToScreen(f);};if(preview)PreviewDialog(f,"maintenance");
-        choose.SelectedIndexChanged+=delegate{run.Text=choose.SelectedIndex<2?"开始检查":choose.SelectedIndex==6?"应用并重启":"准备更新";};
-        f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(!run.Enabled)e.Cancel=true;};
-        run.Click+=async delegate{
-          int index=choose.SelectedIndex;
-          string[] commands={"apps list","check","apps upgrade chrome","apps upgrade desktop","apps upgrade cli","apps upgrade all","apps apply"};
-          if(index==6&&MessageBox.Show(f,"这将关闭桌面里的应用，备份数据并重启 CǐD。已保存工作并准备切换吗？",
-               f.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
-          choose.Enabled=run.Enabled=false;result.Text=index<2?"正在检查…":"正在处理，请保持 Docker Desktop 运行。下载和构建可能需要几分钟。";
-          try{
-            var p=new ProcessStartInfo(Shell(),"-NoProfile -NoLogo -NonInteractive -File \""+Path.Combine(Root,"cid.ps1")+"\" "+commands[index]);
-            p.WorkingDirectory=Root;p.UseShellExecute=false;p.CreateNoWindow=true;
-            p.RedirectStandardOutput=p.RedirectStandardError=true;
-            p.StandardOutputEncoding=p.StandardErrorEncoding=System.Text.Encoding.UTF8;
-            using(var job=Process.Start(p)){
-              var output=job.StandardOutput.ReadToEndAsync();var err=job.StandardError.ReadToEndAsync();
-              await Task.WhenAll(output,err);job.WaitForExit();
-              if(job.ExitCode!=0)result.Text="未完成，请在项目目录中运行 cid.cmd doctor，检查网络、应用和 Docker 状态。";
-              else{
-                result.Text=index<2?output.Result.Replace("\r\n","\n").Replace("\n","\r\n"):
-                  index==6?"切换完成。关闭本窗口后重新连接。":"候选版本已验证。确认保存工作后，可选择“备份并应用已准备的版本”。";
-                result.SelectionStart=0;result.SelectionLength=0;result.ScrollToCaret();
-                if(index==6)f.Tag=true;
-              }
-            }
-          }catch{result.Text="无法运行维护工具，请检查安装目录。";}
-          finally{choose.Enabled=run.Enabled=true;}
-        };
-        f.ResumeLayout(true);if(Visible)f.ShowDialog(this);else f.ShowDialog();
-        if(f.Tag!=null){
-          if(Visible)BeginInvoke((Action)(async delegate{await Connect();}));
-          else Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--connect"){UseShellExecute=false});
-        }
-      }
-    }
     [STAThread] public static int Main(string[] args){
+#if !CID_LAB
+      try{Origin=ReadOrigin();}catch{
+        if(args.Length==0||args[0]!="--self-test")MessageBox.Show("无法确定本机入口。请检查安装目录 .env 中的 CID_LOCAL_PORT。","CǐD");
+        return 16;
+      }
+#endif
       Native.SetCurrentProcessExplicitAppUserModelID("ClaudeInDocker.Desktop."+ProfileName);
       if(args.Length==1 && args[0]=="--self-test"){
         if(DiskLevel(40)!=0||DiskLevel(39.9)!=1||DiskLevel(15)!=1||DiskLevel(14.9)!=2)return 7;
@@ -343,6 +309,12 @@ namespace ClaudeInDocker {
            DownloadLink(Origin+"/api/files/file.txt")||DownloadLink(Origin+"/api/other?cid_dl="+new string('x',43)))return 6;
         if(Icon.ExtractAssociatedIcon(Application.ExecutablePath)==null || String.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString(null)))return 4;
         return File.Exists(Path.Combine(Root,"local",FolderName,"desktop-password"))?0:5;
+      }
+      if(args.Length==1 && args[0]=="--maintenance-test"){
+        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
+        Directory.CreateDirectory(Path.Combine(Root,"local","qa"));
+        using(var w=new DesktopWindow())w.Maintenance(false,true);
+        return Environment.ExitCode;
       }
       if(args.Length==1 && args[0]=="--ui-preview"){
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
@@ -353,25 +325,13 @@ namespace ClaudeInDocker {
         using(var w=new DesktopWindow())w.Backups(null,false,true);return Environment.ExitCode;
       }
       if(args.Length==1 && args[0]=="--access"){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);AccessCard();return 0;}
-      if(args.Length==1&&(args[0]=="--console"||args[0]=="--console-preview")){
+      if(args.Length==1&&(args[0]=="--console-preview"||args[0]=="--console-demo")){
+        Directory.CreateDirectory(Path.Combine(Root,"local","qa"));
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        using(var window=new DesktopWindow())window.Dashboard(true,args[0]=="--console-preview");
+        using(var window=new DesktopWindow())window.Dashboard(true,true,null,args[0]=="--console-demo");
         return 0;
       }
-      bool owner;
-      using(var guard=new Mutex(true,MutexName,out owner)){
-        if(!owner){
-          int id=Process.GetCurrentProcess().Id;
-          foreach(var p in Process.GetProcessesByName(Process.GetCurrentProcess().ProcessName)){
-            if(p.Id!=id&&p.MainWindowTitle.StartsWith(TitleText,StringComparison.Ordinal)){if(p.MainWindowHandle!=IntPtr.Zero){Native.ShowWindowAsync(p.MainWindowHandle,9);Native.SetForegroundWindow(p.MainWindowHandle);
-            if(args.Length==1&&args[0]=="--connect")PostMessage(p.MainWindowHandle,ConnectMessage,IntPtr.Zero,IntPtr.Zero);break;}}
-          }
-          return 0;
-        }
-        Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        Application.Run(new DesktopWindow());
-      }
-      return 0;
+      return StartSession(args);
     }
   }
 }

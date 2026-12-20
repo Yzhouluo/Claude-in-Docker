@@ -4,7 +4,7 @@
 
 ```text
 Windows 客户端 / 本机浏览器
-    │ HTTP + WS，127.0.0.1:13300
+    │ HTTP + WS，127.0.0.1:<CID_LOCAL_PORT>
     ▼
 本地 cid-gate  ◀──── 本机 CIDRelay，仅远程模式 ──── frpc
     │ Unix socket             ▲                       ║

@@ -49,7 +49,7 @@ namespace ClaudeInDocker {
       public int packageChanges {get;set;}
       public Snapshot[] points {get;set;}
     }
-    static async Task<string> RunSystem(string verb,Snapshot selected){
+    static async Task<string> RunSystem(string verb,Snapshot selected,Action<string> progress=null){
       if(!Regex.IsMatch(verb,@"\A(status|backup|preview|rebuild|recover|pin|unpin|verify|restore|restore-all)\z"))throw new InvalidDataException();
       string variable="";
       if(selected!=null){
@@ -61,10 +61,20 @@ namespace ClaudeInDocker {
       launch.RedirectStandardOutput=launch.RedirectStandardError=true;
       launch.StandardOutputEncoding=launch.StandardErrorEncoding=Encoding.UTF8;
       using(var job=Process.Start(launch)){
-        var output=job.StandardOutput.ReadToEndAsync();var error=job.StandardError.ReadToEndAsync();
-        await Task.WhenAll(output,error);job.WaitForExit();
+        var output=new StringBuilder();var error=job.StandardError.ReadToEndAsync();
+        string line;
+        while((line=await job.StandardOutput.ReadLineAsync())!=null){
+          output.AppendLine(line);
+          if(progress==null)continue;
+          if(line.StartsWith("Checking the offline"))progress("正在核对基础镜像和可用空间…");
+          if(line.StartsWith("Saving protected"))progress("正在保存系统配置、主目录和工作区…");
+          if(line.StartsWith("Testing an independent"))progress("正在隔离副本中验证恢复点…");
+          if(line.StartsWith("Migrating packages"))progress("正在迁移软件和配置…");
+          if(line.StartsWith("Activating verified"))progress("正在启动桌面并验证隔离策略…");
+        }
+        await error;job.WaitForExit();
         if(job.ExitCode!=0){
-          string log=output.Result+"\n"+error.Result;
+          string log=output.ToString()+"\n"+error.Result;
           string note="操作未完成。请运行 cid.cmd system status 核查。";
           if(log.Contains("Insufficient disk"))note="空间不足。请在 Windows 和 Docker 数据盘上腾出空间。";
           else if(log.Contains("dpkg is busy"))note="Debian 正在安装软件。请等待安装结束后再试。";
@@ -80,7 +90,7 @@ namespace ClaudeInDocker {
           else if(log.Contains("operation.lock"))note="其他操作正在进行，请稍后重试。";
           throw new InvalidOperationException(note);
         }
-        return output.Result.Trim();
+        return output.ToString().Trim();
       }
     }
     static string CountOrUnknown(int value){return value<0?"待检查":value.ToString("N0")+" 项";}
@@ -108,7 +118,7 @@ namespace ClaudeInDocker {
     }
     bool Backups(Form owner,bool preview=false,bool livePreview=false){
       using(var f=new Form()){
-        StyleDialog(f,"系统与备份",700,536);
+        StyleDialog(f,"系统与备份",700,554);
         LabelAt(f,"系统与备份",24,13,440,38,16,Ink,true);
         LabelAt(f,"包括 Debian 软件、系统配置、主目录和工作区。备份由当前 Windows 账户加密保护。",25,51,650,26,9.2f,Quiet);
         var refresh=ActionAt(f,"刷新",557,15,119);
@@ -123,7 +133,7 @@ namespace ClaudeInDocker {
         var test=ActionAt(f,"预览迁移",190,185,155);
         var rebuild=ActionAt(f,"重建桌面",356,185,155);
         var repair=ActionAt(f,"继续恢复",522,185,154);
-        var box=new Panel{Left=24,Top=240,Width=652,Height=194,BackColor=Color.White};
+        var box=new Panel{Left=24,Top=240,Width=652,Height=137,BackColor=Color.White};
         f.Controls.Add(box);
         var heading=LabelAt(box,"恢复点",16,8,483,28,10.5f,Ink,true);
         var details=ActionAt(box,"软件变更",499,6,135);
@@ -131,15 +141,16 @@ namespace ClaudeInDocker {
         var choose=new ComboBox{Left=17,Top=48,Width=616,DropDownStyle=ComboBoxStyle.DropDownList,
           Font=new Font("Microsoft YaHei UI",10),MaxDropDownItems=7,IntegralHeight=true};
         box.Controls.Add(choose);
-        var detail=LabelAt(box,"请选择要检查或恢复的版本。",16,75,620,45,9,Quiet);
-        var verify=ActionAt(box,"校验备份",16,136,133);
-        var pin=ActionAt(box,"固定",160,136,112);
-        var restore=ActionAt(box,"只恢复系统",283,136,157);
-        var all=ActionAt(box,"恢复系统和数据",451,136,183);
+        var detail=LabelAt(box,"正在读取恢复点…",16,80,620,48,9,Quiet);
+        detail.TextAlign=ContentAlignment.TopLeft;
+        var verify=ActionAt(f,"校验备份",24,389,133);
+        var pin=ActionAt(f,"固定",168,389,112);
+        var restore=ActionAt(f,"只恢复系统",291,389,171);
+        var all=ActionAt(f,"恢复系统和数据",473,389,203);
         all.ForeColor=Color.FromArgb(151,60,35);
         var info=LabelAt(f,"正在检查容器和恢复点…",25,440,650,51,9,Accent);
-        LabelAt(f,"自动保留最近两个已验证的恢复点。手动备份默认固定，取消固定后可随版本轮换。",25,495,652,27,8.7f,Quiet);
-        SnapshotState state=null;bool working=false,connect=false;
+        LabelAt(f,"自动保留最近两个已验证的恢复点。手动备份默认固定，取消固定后可随版本轮换。",25,500,652,33,8.7f,Quiet);
+        SnapshotState state=null;bool working=false,connect=false,unavailable=false;
         Func<Snapshot> pick=()=>choose.SelectedItem as Snapshot;
         Action enable=delegate{
           bool idle=!working && state!=null && !state.pending;
@@ -150,7 +161,12 @@ namespace ClaudeInDocker {
           choose.Enabled=idle&&choose.Items.Count>0;
           details.Enabled=verify.Enabled=pin.Enabled=restore.Enabled=all.Enabled=chosen;
           pin.Text=point!=null&&point.pinned?"取消固定":"固定";
-          if(point==null)detail.Text="尚无恢复点。首次备份会额外保存基础镜像，可能需要几分钟。";
+          if(state==null){
+            heading.Text=unavailable?"恢复点  ·  暂不可用":"恢复点  ·  读取中";
+            detail.Text=unavailable?"未能读取本机数据。请检查 Docker Desktop 后刷新。":"正在核对恢复点和备份目录，请稍候…";
+            foreach(var metric in metrics)metric.Text=unavailable?"暂不可用":"正在读取…";
+          }
+          else if(point==null)detail.Text="尚无恢复点。首次备份会额外保存基础镜像，可能需要几分钟。";
           else if(!point.valid)detail.Text="这个恢复点不完整。请选择其他版本。";
           else detail.Text=String.Format("新增软件 {0}   /   移除 {1}   /   配置变化 {2}   /   备份 {3:N2} GiB\r\n编号  {4}",point.added,point.removed,point.config,point.gib,point.id);
         };
@@ -185,12 +201,12 @@ namespace ClaudeInDocker {
             if(MessageBox.Show(f,message+"\n\n这会关闭桌面应用，并中断远程连接。已保存工作并继续吗？",
               f.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
           }
-          working=true;enable();
+          working=true;unavailable=false;enable();
           info.Text=verb=="status"?"正在读取本机数据…":interrupts||verb=="verify"?"正在处理并验证，请保持 Docker Desktop 运行。大容量备份可能需要数分钟。":"正在更新固定状态…";
           string note=null;bool failed=false;
           try{
             if(verb!="status"){
-              await RunSystem(verb,selected?pt:null);
+              await RunSystem(verb,selected?pt:null,stage=>info.Text=stage);
               if(interrupts)connect=true;
               note=verb=="preview"?"候选版本验证通过，原版本保持不变。":
                 verb=="backup"?"备份已验证并固定。":verb=="verify"?"校验和独立桌面试启动均通过。":
@@ -201,6 +217,7 @@ namespace ClaudeInDocker {
             failed=true;note=e is InvalidOperationException?e.Message:"无法执行操作，请检查安装环境。";
           }
           try{
+            if(verb!="status")info.Text="正在刷新恢复点和桌面状态…";
             var actual=new JavaScriptSerializer().Deserialize<SnapshotState>(await RunSystem("status",null));
             paint(actual,!interrupts&&pt!=null?pt.id:null);
             if(actual.pending){failed=true;note="上次更新中断。请先选择“继续恢复”。";}
@@ -210,7 +227,10 @@ namespace ClaudeInDocker {
               actual.unprotected==true?"有尚未备份的系统改动。请在手动删除容器前创建备份。":
               actual.unprotected==false?"未发现新的系统改动。主目录和工作区的变动请通过创建备份保存。":
               "系统路径数量为估算值。创建备份时会核对实际文件差异。";
-          }catch{failed=true;state=null;if(note==null)note="无法读取状态，请检查 Docker 和本机备份。";}
+          }catch{
+            failed=true;state=null;unavailable=true;choose.Items.Clear();
+            note=(note==null?"":note+" ")+"暂时无法核对状态，请检查 Docker 后刷新。";
+          }
           finally{working=false;enable();}
           info.ForeColor=failed?Color.Firebrick:Accent;info.Text=note;
         };
@@ -234,7 +254,13 @@ namespace ClaudeInDocker {
         }else{
           if(livePreview){f.Opacity=0;f.ShowInTaskbar=false;}
           f.Shown+=async delegate{
-            FitToScreen(f);await run("status");
+            FitToScreen(f);
+            if(livePreview){
+              using(var b=new Bitmap(f.Width,f.Height)){
+                f.DrawToBitmap(b,new Rectangle(Point.Empty,f.Size));b.Save(Path.Combine(Root,@"local\qa\backups-loading.png"),System.Drawing.Imaging.ImageFormat.Png);
+              }
+            }
+            await run("status");
             if(livePreview){
               using(var b=new Bitmap(f.Width,f.Height)){
                 f.DrawToBitmap(b,new Rectangle(Point.Empty,f.Size));b.Save(Path.Combine(Root,@"local\qa\backups-live.png"),System.Drawing.Imaging.ImageFormat.Png);

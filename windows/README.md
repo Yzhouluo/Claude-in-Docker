@@ -26,7 +26,9 @@ if ($want.Count -ne 1 -or ($want[0] -split '  ')[0] -ne (Get-FileHash -LiteralPa
 4. 输入一个 **VLESS TCP Reality** 节点。可选择 sing-box 单出站 JSON、单行文本文件或直接粘贴链接。安装器只提取拨号字段。节点不能与公网中转使用同一个地址。完整链接不会作为命令行参数传给脚本。
 5. 节点为域名时，优先填写服务商提供的可信公网 IPv4。勾选 **自动解析一次并固定地址** 时，向导经 Windows 网络向 Cloudflare 发送节点域名，固定本次得到的地址。备用解析器可改用 Quad9，见 [DNS 路径](../net/README.md)。日常使用和构建下载的网络路径不同。
 6. 需要时选择 **使用中科大 Debian 镜像**。默认尝试 NVIDIA 硬编并在桌面启动失败时尝试 CPU。选择 **仅使用 CPU** 可不分配 GPU。点 **开始安装**，等待下载、校验、构建和实际联网检查完成。
-7. 点击 **打开桌面**，此后双击 Windows 桌面的 **Claude-in-Docker · CǐD**。新装默认仅监听 `127.0.0.1:13300`，不会自动配对 Windows SSH 或接入已有公网域名。首次打开 Chrome 或 Claude 时按需建立 Linux 密钥环，也可先在控制台启用 Windows 托管。
+7. 点击 **打开控制台**。以后只需双击 **Claude-in-Docker · CǐD**。先在 **密钥环设置** 选择是否由 Windows 托管，也可留待首次打开 Chrome 或 Claude 时手动设置。需要浏览器密码时选择 **密码与验证器**，用原生客户端时直接点 **打开桌面**。
+
+新安装只在 `127.0.0.1` 发布一个端口，从 20000 到 48999 中随机选取并检查可用性，写入本机 `.env` 的 `CID_LOCAL_PORT`。控制台顶部显示实际地址。重启、更新和重建沿用该值，旧安装没有此项时沿用 13300。不要复制其他设备的 `.env`、设置同名系统环境变量或将这个端口映射到公网。安装不会自动配对 SSH 或开通公网中转。
 
 ![配置专用节点的 Windows 安装界面](../docs/preview/setup.png)
 
@@ -38,6 +40,7 @@ if ($want.Count -ne 1 -or ($want[0] -split '  ')[0] -ne (Get-FileHash -LiteralPa
 | 节点未通过检查 | 核对传输方式、Reality 参数和公网 IPv4。只在私有输入框中填写，避免复制到终端或日志 |
 | 下载、构建失败 | 检查 Windows 网络、系统时间、磁盘空间和软件源。重启原目录中的向导以继续，镜像构建日志保存在 `local\logs` |
 | 已找到另一个目录的 CǐD | 从原目录启动。不会接管其他安装，也不会覆盖已有卷 |
+| 本机入口验证失败 | 核对控制台地址、`.env` 和 `cid.cmd status`。已安装的端口若被其他进程占用，请先释放端口，勿关闭身份校验或直接改映射 |
 | 桌面未就绪 | 先在原目录运行 `.\cid.cmd status` 和 `.\cid.cmd doctor`。若固定地址已变化，保存工作后按 [更新节点](../net/README.md) 处理 |
 | Chrome 提示配置被另一台电脑占用 | 先退出提示，检查同一主目录是否被其他实例使用。确认旧实例已停止且数据已备份后，才能选择由 Chrome 解锁并重启。请勿手动清空配置目录 |
 | 出现密钥环提示 | 新装可先打开 **CǐD 控制台 → 密钥环设置**，为尚未创建的登录密钥环启用自动解锁。手动创建过的密钥环仍须使用原密码。[管理与恢复](../docs/control.md) |
@@ -54,7 +57,8 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 ```
 
 - `status` 显示所用模式、容器、端口和健康状态。`doctor` 增加静态检查和本地工具版本。`check` 会主动进行网络测试，hostrun 模式另用工作账户测试。
-- `open` 打开单实例应用。程序会尝试启动已安装的 Docker Desktop 和属于当前目录的已停止服务。启动前核对端口、身份、容器权限、挂载和运行模式，发现偏差时不提交登录凭据。运行 `.\windows\Open-Cid.ps1 -Tab` 可选择本机浏览器。客户端重新连接时会自动接管同一入口的旧本机会话。
+- `open` 与 `console` 均打开控制台。重复启动会唤回现有窗口。关闭窗口后默认驻留托盘，可在控制台取消勾选。右键托盘图标可打开桌面或退出客户端。
+- `desktop` 直接打开桌面。连接时程序会尝试启动已安装的 Docker Desktop 和属于当前目录的已停止服务。启动前核对端口、身份、容器权限、挂载和运行模式，发现偏差时不提交登录凭据。运行 `.\windows\Open-Cid.ps1 -Tab` 可选择本机浏览器。客户端重新连接时会自动接管同一入口的旧本机会话。
 - `credentials` 打开本机凭据窗口。密码默认遮挡，失去焦点后重新隐藏。遗失验证器时可用尚未消费的恢复码。不要向他人展示二维码。
 - `display light`、`display dark`、`display stock`、`display standard`、`display larger` 和 `display restore` 对应快捷面板中的浅色、深色、原生壁纸、175%、200% 和恢复原外观。`stock` 保留现有主题。`restore` 同时复原部分应用偏好。
 - `stop` 停止本项目的 desktop 与 net。不会停止其他 Compose 项目。已安装的中转服务仍可能在线，桌面未就绪时返回 503。若需要连中转一起停用，请先执行 `.\cid.cmd remote disable`。
@@ -69,12 +73,16 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ## 软件更新与数据恢复
 
-Windows 窗口按 **Ctrl+Alt+Home**，选择 **检查与更新**。可以检查版本和隔离状态、准备 Chrome、Claude Desktop、Claude Code 或全部更新。准备好后再选 **备份并应用已准备的版本**。切换时会关闭 Linux 应用，请先保存。
+在 Windows 窗口按 **Ctrl+Alt+Home → 检查与更新 → 检查更新**。面板从 Debian 查询 Chrome、Claude Desktop 和 Claude Code 的稳定版。发现新版后可点 **立即更新**。确认前请保存工作，系统会重新核对版本、下载、构建、备份并切换桌面。无更新、版本未确认或本机版本更高时不会自动切换。若只准备某个应用，打开 **更多操作**，准备后选择 **应用已准备的版本**。
+
+**检查网络隔离** 会分别报告已发现的风险与未完成的检查。HTTP 状态码只反映未登录请求的结果，不能证明 Claude 账号或模型可用。
 
 如下各项按需选择。`apps add` 和 `apps remove` 每次接受一个 Debian 包名，修改 [packages.list](../desktop/packages.list) 并构建候选镜像。移除功能仅适用于这个清单中的软件。Orchis、Papirus、SVG 运行库、GTK 绑定和 GVfs 是桌面及启动器的依赖，管理脚本会提示保留。不能传入任意 shell 命令或 apt 选项。
 
 ```powershell
 .\cid.cmd apps list
+.\cid.cmd apps versions
+.\cid.cmd apps refresh  # 有更新时会直接备份并重启，请先保存工作
 .\cid.cmd apps upgrade chrome
 .\cid.cmd apps upgrade desktop
 .\cid.cmd apps upgrade cli
@@ -101,7 +109,7 @@ Windows 窗口按 **Ctrl+Alt+Home**，选择 **检查与更新**。可以检查�
 
 ### 升级整个 CǐD 版本
 
-1. 先读目标版本的 [发布记录](../CHANGELOG.md)。在原目录检查 `.\cid.cmd doctor`，保存桌面文件，关闭 Windows 客户端和控制台。执行 `.\cid.cmd system backup` 并核对新恢复点。操作可能关闭应用。另行备份安装目录、私有凭据、密钥环恢复密码及重要文件。只有 1.5 及以上版本提供系统恢复点。
+1. 先读目标版本的 [发布记录](../CHANGELOG.md)。在原目录检查 `.\cid.cmd doctor`，保存桌面文件，从托盘选择 **退出客户端**。执行 `.\cid.cmd system backup` 并核对新恢复点。操作可能关闭应用。另行备份安装目录、私有凭据、密钥环恢复密码及重要文件。只有 1.5 及以上版本提供系统恢复点。
 2. Git 安装请在干净工作树核对并切换到目标标签。ZIP 安装先校验，再解压到临时目录，比较后将发布包中的项目文件更新到原目录。若改过 `desktop/packages.list`，先合并本地增补。不要以镜像同步方式删除未包含在发行包中的文件。保留原 `local/`、`.env`、`dist/`、Docker 卷和本地镜像。不要在临时目录另行安装。
 3. 有中转的用户先核对[中转迁移说明](../remote/README.md#已安装实例)，中转程序维护按该手册单独进行。执行 `.\cid.cmd build`，构建完成后用 `.\cid.cmd system preview` 查看迁移情况。校验失败时保留原容器、备份和配置，先解决报告的问题。
 4. 准备切换时运行 `.\cid.cmd apps apply`。随后在 PowerShell 7 运行 `.\windows\client\Build-Client.ps1 -Shortcut` 更新 Windows 客户端。最后执行 `.\cid.cmd check` 与 `.\cid.cmd open`，核对个人软件、配置及文件。旧版源码目录内自行编译的 `CID-Setup.exe` 不随 Git 变更，若需要新向导，请使用已核对的同版 Windows 包。
@@ -137,6 +145,6 @@ pwsh -NoProfile -File .\windows\Setup.ps1 -NodeFile $NodeConfig -NodeIP $NodeIPv
 
 向导和脚本使用同一个安装流程。GnuPG、编译器和链接器由短时构建容器提供。签名验证和本地编译时使用独立的无网络容器。Chrome 与 Claude Desktop 通过发布索引签名和包摘要验证，Selkies、Node.js、Go、便携 PowerShell、WebView2 SDK 固定摘要，Claude Code 按发行清单核对。`CID_FETCH_PROXY` 可为部分构建下载指定 Windows 回环代理，运行中的桌面始终使用专用节点。
 
-更新 Windows 客户端前先关闭对应窗口，运行 `.\windows\client\Build-Client.ps1 -Shortcut`。重新生成图标可用 `.\windows\client\Build-Icon.ps1`。开发机在独立 Git 工作树运行 `.\windows\Build-Release.ps1`，会重新生成源码包和 Windows 安装包及其校验文件。压缩包不含镜像、本机凭据、用户资料、私有节点或预装第三方软件包，首次构建仍需联网。
+更新 Windows 客户端前先从托盘退出，运行 `.\windows\client\Build-Client.ps1 -Shortcut`。重新生成图标可用 `.\windows\client\Build-Icon.ps1`。开发机在独立 Git 工作树运行 `.\windows\Build-Release.ps1`，会重新生成源码包和 Windows 安装包及其校验文件。压缩包不含镜像、本机凭据、用户资料、私有节点或预装第三方软件包，首次构建仍需联网。
 
 公网接入和 Windows 工作账户需单独配置。首次中转见[中转手册](../remote/README.md)，开发、构建与测试见[开发指南](../CONTRIBUTING.md)。

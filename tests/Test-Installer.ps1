@@ -15,6 +15,23 @@ try{
     Protect-CidPrivate $scratch.FullName
     Protect-CidPrivate $scratch.FullName
     'PASS initial and repeated owner ACL setup as the current user'
+    $file=Join-Path $scratch.FullName '.env'
+    try{
+        if((Get-CidLocalPort $scratch.FullName) -ne 13300){throw 'Legacy port'}
+        $chosen=New-CidLocalPort
+        $probe=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$chosen)
+        try{
+            $probe.Start()
+            if(Test-CidFreePort $chosen){throw 'Busy port accepted'}
+        }finally{$probe.Stop()}
+        [IO.File]::WriteAllText($file,"CID_LOCAL_PORT=$chosen")
+        if((Get-CidLocalPort $scratch.FullName) -ne $chosen){throw 'Port not retained'}
+        foreach($bad in '3000','49000','0.0.0.0:3000',("21000"+[char]10+"CID_LOCAL_PORT=21001")){
+            [IO.File]::WriteAllText($file,"CID_LOCAL_PORT=$bad")
+            Assert-CidDenied {Get-CidLocalPort $scratch.FullName}
+        }
+        'PASS loopback selection, occupied port, persistence, legacy and invalid settings'
+    }finally{[IO.File]::Delete($file)}
 }finally{
     # Non-recursive, refuses a populated directory.
     $scratch.Delete($false)
@@ -48,11 +65,12 @@ foreach($ip in 'localhost','::1','10.0.0.1','100.64.0.2','172.31.255.1','169.254
 'PASS node import, field allowlist, ambiguous links, private pins and transport rejection'
 $guard=@{Privileged=$false;CapDrop=@('ALL');SecurityOpt=@('no-new-privileges:true')}
 $net=[pscustomobject]@{Id='fixture';Config=@{Env=@('CID_HOSTRUN=0')};HostConfig=$guard+@{
-    PortBindings=@{'3000/tcp'=@(@{HostIp='127.0.0.1';HostPort='13300'})}
+    PortBindings=@{'3000/tcp'=@(@{HostIp='127.0.0.1';HostPort=[string](Get-CidLocalPort)})}
     ReadonlyRootfs=$true;CapAdd=@('CAP_NET_ADMIN');NetworkMode='claude-in-docker_egress'
     Devices=@(@{PathOnHost='/dev/net/tun';PathInContainer='/dev/net/tun'})
 };Mounts=@()}
-$desk=[pscustomobject]@{Config=@{Env=@();User='1000:1000'};HostConfig=$guard+@{NetworkMode='container:fixture'};Mounts=@()}
+$binding="CID_LOCAL_PORT=$(Get-CidLocalPort)"
+$desk=[pscustomobject]@{Config=@{Env=@($binding);User='1000:1000'};HostConfig=$guard+@{NetworkMode='container:fixture'};Mounts=@()}
 function New-CidFixtureBind([string]$Path){@{Type='bind';RW=$false;Destination=$Path}}
 foreach($path in '/etc/resolv.conf','/run/secrets/node_config','/run/secrets/node_endpoint'){$net.Mounts+=New-CidFixtureBind $path}
 foreach($path in '/etc/resolv.conf','/run/secrets/local_verify','/etc/machine-id'){$desk.Mounts+=New-CidFixtureBind $path}
@@ -61,13 +79,14 @@ $desk.Mounts+=@(@{Type='volume';Destination='/workspace';Name='cid_workspace_v1'
 $net,$desk=@($net,$desk)|ConvertTo-Json -Depth 12|ConvertFrom-Json
 Assert-CidRuntimePolicy $desk $net local
 Assert-CidDenied {Assert-CidRuntimePolicy $desk $net remote}
-$desk.Config.Env=@('CID_RELAY_SAFE=1')
+$desk.Config.Env=@($binding,'CID_RELAY_SAFE=1')
 $desk.Mounts+=New-CidFixtureBind '/run/secrets/relay_verify'
 Assert-CidRuntimePolicy $desk $net remote
 foreach($change in @(
     {$d.Config.User='0:0'},{$d.HostConfig.Privileged=$true},{$g.HostConfig.ReadonlyRootfs=$false},
     {$g.HostConfig.PortBindings.'3000/tcp'[0].HostIp='0.0.0.0'},{$g.HostConfig.CapAdd+=@('SYS_ADMIN')},
     {$d.HostConfig.NetworkMode='host'},{$d.Mounts[-1].Destination='/run/secrets/relay_backend'},
+    {$d.Config.Env+=@('CID_LOCAL_PORT=3000')},{$g.HostConfig.PortBindings.'3000/tcp'[0].HostPort='3000'},
     {$g.Config.Env=@('CID_HOSTRUN=1')},{$g.Mounts[0].RW=$true},{$d.Mounts+=New-CidFixtureBind '/run/docker.sock'}
 )){
     $g,$d=@($net,$desk)|ConvertTo-Json -Depth 12|ConvertFrom-Json
@@ -75,7 +94,7 @@ foreach($change in @(
     Assert-CidDenied {Assert-CidRuntimePolicy $d $g remote}
 }
 $net.Config.Env=@('CID_HOSTRUN=1')
-$desk.Config.Env=@('CID_RELAY_SAFE=0')
+$desk.Config.Env=@($binding,'CID_RELAY_SAFE=0')
 $desk.Mounts[-1]=New-CidFixtureBind '/run/secrets/worker_key'
 $desk.Mounts+=New-CidFixtureBind '/run/secrets/worker_hosts'
 $desk.Mounts+=@{Type='bind';RW=$true;Source='C:\CIDWork\code';Destination='/workspace/code'}

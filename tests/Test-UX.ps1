@@ -67,7 +67,7 @@ try{
             Write-CidVerifier "$state\backend" "$state\qa-relay.sha256"
             $mounts+=@('--mount',"type=bind,source=$state\qa-relay.sha256,target=/run/secrets/relay_verify,readonly",'-e','CID_RELAY_SAFE=1')
         }
-        docker run --name $labName --label 'cid.test=ux' -d --pull never --network container:cid-ux-edge --init --user 1000:1000 --cap-drop ALL @policy --security-opt "seccomp=$root\desktop\seccomp\chromium.json" --memory 8g --cpus 5 --shm-size 2g @mounts @opt claude-in-docker/desktop:candidate|Out-Null
+        docker run --name $labName --label 'cid.test=ux' -d --pull never --network container:cid-ux-edge -e CID_LOCAL_PORT=13301 --init --user 1000:1000 --cap-drop ALL @policy --security-opt "seccomp=$root\desktop\seccomp\chromium.json" --memory 8g --cpus 5 --shm-size 2g @mounts @opt claude-in-docker/desktop:candidate|Out-Null
         if($LASTEXITCODE){throw 'Test GUI startup'}
         docker exec $labName touch /tmp/cid-synthetic-only
         if($LASTEXITCODE){throw 'Lab marker'}

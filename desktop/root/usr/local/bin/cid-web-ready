@@ -4,5 +4,5 @@ pgrep -x xfce4-session >/dev/null
 test -S /tmp/cid-runtime/selkies.sock
 test -S /tmp/cid-runtime/cid-ime.sock
 test -S /tmp/cid-runtime/clipboard.sock
-test "$(curl -s --max-time 3 --noproxy '*' --output /dev/null -w '%{http_code}' -H 'Host: 127.0.0.1:13300' http://127.0.0.1:3000/)" = 401
+test "$(curl -s --max-time 3 --noproxy '*' --output /dev/null -w '%{http_code}' -H "Host: 127.0.0.1:${CID_LOCAL_PORT:-13300}" http://127.0.0.1:3000/)" = 401
 curl -fsS --max-time 3 --noproxy '*' --unix-socket /tmp/cid-runtime/selkies.sock -o /dev/null http://localhost/

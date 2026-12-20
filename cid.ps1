@@ -1,7 +1,7 @@
 #requires -Version 7
 [CmdletBinding()]
 param(
- [ValidateSet('help','status','doctor','check','init','node','build','start','stop','open','console','credentials','apps','backup','restore','rollback','hostrun','remote','display','migrate','system')]
+ [ValidateSet('help','status','doctor','check','init','node','build','start','stop','open','desktop','console','credentials','apps','backup','restore','rollback','hostrun','remote','display','migrate','system')]
  [string]$Action='status',[string]$Verb='',[string]$Value='',
  [switch]$Cpu,[switch]$Gpu,[switch]$OfflineIndex,[switch]$Apply,[string]$NodeFile,[string]$NodeIP,[string]$Proxy=$env:CID_FETCH_PROXY,
  [ValidateSet('Cloudflare','Quad9')][string]$BackupDNS='Cloudflare'
@@ -21,9 +21,9 @@ try{
     . ./windows/Migrate-Home.ps1
     if($Action -eq 'help'){
         'Claude-in-Docker · CǐD'
-        'cid.cmd status | doctor | check | start [-Cpu | -Gpu] | stop | open | console | credentials'
+        'cid.cmd status | doctor | check | start [-Cpu | -Gpu] | stop | open | desktop | console | credentials'
         'cid.cmd init -NodeFile <sing-box.json> -NodeIP <pin> | node update -NodeFile ... -NodeIP ...'
-        'cid.cmd build [-OfflineIndex] | apps list | apps add <pkg> | apps remove <pkg>'
+        'cid.cmd build [-OfflineIndex] | apps list | apps versions | apps refresh | apps add <pkg> | apps remove <pkg>'
         'cid.cmd apps upgrade [chrome|desktop|cli|selkies|nodejs|all] | apps apply | rollback image'
         'cid.cmd system status | backup | preview | rebuild | recover'
         'cid.cmd system verify|pin|unpin|restore|restore-all <id>'
@@ -32,9 +32,10 @@ try{
         'cid.cmd migrate    (only for a previous desktop account and a verified cid candidate)'
         return
     }
-    if($Action -in 'credentials','open','console'){
+    if($Action -in 'credentials','open','desktop','console'){
         $launch=@{FilePath=(Join-Path $root 'dist\windows\CǐD.exe')}
         if($Action -eq 'credentials'){$launch.ArgumentList='--access'}
+        if($Action -eq 'desktop'){$launch.ArgumentList='--desktop'}
         if($Action -eq 'console'){$launch.ArgumentList='--console'}
         Start-Process @launch
         return
@@ -58,7 +59,7 @@ try{
     # A checkout of the public source must never manage another directory's stack.
     $owned=@(Get-CidOwnedStack)
     if($Action -in 'start','migrate','hostrun','remote','rollback','restore' -or $Apply -or
-       ($Action -eq 'apps' -and $Verb -eq 'apply') -or
+       ($Action -eq 'apps' -and $Verb -in 'apply','refresh') -or
        ($Action -eq 'system' -and $Verb -in 'rebuild','preview','restore','restore-all')){
         $Cpu=Resolve-CidCpuMode -Stack $owned -Cpu:$Cpu -Gpu:$Gpu
     }
@@ -83,7 +84,7 @@ try{
         if($mode -eq 'remote'){Assert-CidRemoteReady}
         if($mode -eq 'local'){Test-CidIdentity}
         if($mode -eq 'hostrun'){throw 'Network checks expect SSH revocation. Use the worker test for the paired mode.'}
-        $anon=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' http://127.0.0.1:13300/
+        $anon=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' "http://127.0.0.1:$(Get-CidLocalPort)/"
         if($LASTEXITCODE -or $anon -ne '401'){throw "Local gate response: $anon"}
         Get-Content -Raw tests/network.py|docker exec -i claude-in-docker-desktop-1 python3 -
         if($LASTEXITCODE){throw 'Network verification failed'}
@@ -100,6 +101,11 @@ try{
             }
             & ./windows/Initialize-Cid.ps1 -NodeFile $NodeFile -NodeIP $NodeIP -UpdateNode:($Action -eq 'node') -BackupDNS $BackupDNS
             if(!(Test-Path .env)){Copy-Item .env.example .env}
+            $cfg=[IO.File]::ReadAllText("$root\.env")
+            if($Action -eq 'init' -and $cfg -notmatch '(?m)^CID_(LOCAL_PORT|HOME_VOL)='){
+                Write-CidAtomic "$root\.env" ($cfg.TrimEnd()+[char]10+"CID_LOCAL_PORT=$(New-CidLocalPort)"+[char]10)
+            }
+            "Local: http://127.0.0.1:$(Get-CidLocalPort)/"
             if($Action -eq 'node'){
                 # Force a fresh read of bind-mounted pins after replacement.
                 docker compose -f compose.yaml stop net

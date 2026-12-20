@@ -1,5 +1,32 @@
 #requires -Version 7
+function Get-CidLocalPort([string]$Base=(Split-Path $PSScriptRoot)) {
+    $path=Join-Path $Base '.env'
+    $port='13300' # Existing installations predate the per-install setting.
+    if([IO.File]::Exists($path)){
+        $lines=@([IO.File]::ReadAllLines($path) | Where-Object {$_ -match '^\s*(export\s+)?CID_LOCAL_PORT\b'})
+        if($lines.Count){
+            if($lines.Count -ne 1 -or $lines[0] -cnotmatch '^CID_LOCAL_PORT=(13300|[23][0-9]{4}|4[0-8][0-9]{3})$'){throw 'UNSAFE_BINDING'}
+            $port=$lines[0].Substring('CID_LOCAL_PORT='.Length)
+        }
+    }
+    if($env:CID_LOCAL_PORT -and $env:CID_LOCAL_PORT -cne $port){throw 'UNSAFE_BINDING'}
+    return [int]$port
+}
+function Test-CidFreePort([int]$Port) {
+    $probe=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,$Port)
+    try{$probe.ExclusiveAddressUse=$true;$probe.Start();return $true}
+    catch [Net.Sockets.SocketException]{return $false}
+    finally{$probe.Stop()}
+}
+function New-CidLocalPort {
+    for($i=0;$i -lt 64;$i++){
+        $candidate=[Security.Cryptography.RandomNumberGenerator]::GetInt32(20000,49000)
+        if(Test-CidFreePort $candidate){return $candidate}
+    }
+    throw 'UNSAFE_BINDING'
+}
 function Wait-CidDocker {
+    $null=Get-CidLocalPort
     $bins=@("$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin","$env:ProgramFiles\Docker\Docker\resources\bin")
     foreach($bin in $bins){if(Test-Path -LiteralPath "$bin\docker.exe"){$env:Path="$bin;$env:Path";break}}
     if(!(Get-Command docker.exe -ErrorAction SilentlyContinue)){throw 'DOCKER_MISSING'}
@@ -74,12 +101,17 @@ function Get-CidOwnedStack {
 }
 function Assert-CidLoopback($Net){
     $bindings=@($Net.HostConfig.PortBindings.'3000/tcp')
-    if($bindings.Count -ne 1 -or $bindings[0].HostIp -ne '127.0.0.1' -or $bindings[0].HostPort -ne '13300' -or
+    if($bindings.Count -ne 1 -or $bindings[0].HostIp -ne '127.0.0.1' -or $bindings[0].HostPort -ne [string](Get-CidLocalPort) -or
        @($Net.HostConfig.PortBindings.PSObject.Properties).Count -ne 1){throw 'UNSAFE_BINDING'}
 }
 function Assert-CidRuntimePolicy($Desk,$Net,[string]$Mode){
     if(!$Desk -or !$Net -or !$Net.Id){throw 'UNSAFE_BINDING'}
     Assert-CidLoopback $Net
+    $port=Get-CidLocalPort
+    $ports=@($Desk.Config.Env | Where-Object {$_ -cmatch '^CID_LOCAL_PORT='})
+    if($ports.Count -gt 1 -or ($ports.Count -eq 1 -and $ports[0] -cne "CID_LOCAL_PORT=$port") -or (!$ports.Count -and $port -ne 13300)){
+        throw 'UNSAFE_BINDING'
+    }
     $admin=$Desk.Config.Env -contains 'CID_SUDO=1'
     if($admin){
         if(!(Test-CidSudoMode $Mode)){throw 'UNSAFE_BINDING'}
@@ -148,6 +180,6 @@ function Resume-CidDesktop {
             if($health -ne 'healthy'){throw 'START_FAILED'}
         }
     }
-    $code=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' http://127.0.0.1:13300/
+    $code=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' "http://127.0.0.1:$(Get-CidLocalPort)/"
     if($LASTEXITCODE -or $code -ne '401'){throw 'UNSAFE_BINDING'}
 }

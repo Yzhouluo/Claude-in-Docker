@@ -116,7 +116,7 @@ sealed class Setup : Form {
     Btn(footer,action,504,20,166,44,"开始安装",true);
     Btn(footer,aux,34,20,176,44,"Docker 安装说明");
     aux.Click+=delegate{
-      if(done)Open(FileAt(@"dist\windows\CǐD.exe"),"--access");
+      if(done)Close();
       else if(error==40)Open("https://developer.microsoft.com/microsoft-edge/webview2/");
       else if(error==50)Open(FileAt(@"local\logs"));
       else Open("https://docs.docker.com/desktop/setup/install/windows-install/");
@@ -145,13 +145,15 @@ sealed class Setup : Form {
     }
   }
   void Existing(){
-    heading.Text=pending?"继续上次安装":"打开已有桌面";
+    heading.Text=pending?"继续上次安装":"打开本机控制台";
     sub.Text="保留现有节点、工作区和登录资料。";
     entry.Visible=false;tracker.Visible=true;
     stepTitle.Text=pending?"配置已保存，可以接着安装":"已找到本机 CǐD";
-    detail.Text=pending?"检查网络和剩余空间，确认后继续。":"检查本机容器及入口。如果容器已经停止，将按原模式启动。";
+    detail.Text=pending?"检查网络和剩余空间，确认后继续。":"在控制台查看容器状态、确认密钥环设置并选择是否进入桌面。";
     hint.Text="当前目录\r\n"+Root;
-    action.Text=pending?"继续安装":"检查并连接";
+    done=!pending&&File.Exists(FileAt(@"dist\windows\CǐD.exe"));
+    action.Text=pending?"继续安装":done?"打开控制台":"修复客户端";
+    if(done)aux.Text="关闭向导";
   }
   static void Open(string path,string args=""){
     try{Process.Start(new ProcessStartInfo(path,args){UseShellExecute=true});}
@@ -196,13 +198,13 @@ sealed class Setup : Form {
     stepTitle.Text=(n>=1 && n<=7?n+" / 8    ":"")+msg;
     for(int j=0;j<4;j++)phases[j].ForeColor=n>j*2?Blue:Hint;
     detail.Text=n==8?"工作文件保存在 /workspace。按 Ctrl+C / Ctrl+V 传输文字、截图和小文件。\r\n大文件请使用左侧栏。中文输入模式可在画面设置中切换。":"安装目录\r\n"+Root;
-    hint.Text=n==8?"首次打开 Chrome 前，可在 CǐD 控制台选择密钥环自动解锁。":"安装期间无须提供 Claude 账号或登录密码。";
+    hint.Text=n==8?"先在控制台确认密钥环和登录凭据，再打开桌面。":"安装期间无须提供 Claude 账号或登录密码。";
     ShowElapsed();
   }
   void Finish(int code){
     ticker.Stop();elapsed.Stop();
     working=false;action.Enabled=true;aux.Enabled=true;UseWaitCursor=false;error=code;
-    if(code==0){done=true;Progress(8,"本机桌面已就绪");action.Text="打开桌面";aux.Text="查看本机凭据";return;}
+    if(code==0){done=true;Progress(8,"本机桌面已就绪");action.Text="打开控制台";aux.Text="关闭向导";return;}
     heading.Text="安装尚未完成";sub.Text="请按提示调整后重试。不会自动关闭其他项目。";
     action.Text="重试";aux.Text=code==40?"WebView2 官网":code==50?"查看构建日志":"Docker 安装说明";
     if(code==20 && !installed){

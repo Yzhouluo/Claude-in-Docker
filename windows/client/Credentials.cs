@@ -57,7 +57,7 @@ namespace ClaudeInDocker {
         var status=LabelAt(form,"请将密钥环恢复密码另存到可信的密码管理器。",25,414,614,37,9,Quiet);
         var hide=new List<Action>();
         string[] titles={"本机桌面","远程桌面","Linux 密钥环"};
-        string[] notes={"127.0.0.1:13300","密码 + 动态验证码","恢复密码"};
+        string[] notes={new Uri(Origin).Authority,"密码 + 动态验证码","恢复密码"};
         for(int i=0;i<3;i++){
           int k=i;
           bool available=preview||File.Exists(Path.Combine(dir,new[]{"desktop-password","remote-password","keyring.dpapi"}[i]));

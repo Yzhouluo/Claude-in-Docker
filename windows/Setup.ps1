@@ -80,7 +80,6 @@ try{
         }
         if($owned.Count){Fail 14 '检测到不完整的旧容器。请先检查原安装目录中的 cid.cmd status。'}
         if((Get-CidMode) -ne 'local'){Fail 15 '已有公网或 SSH 协同配置，请在原安装目录检查，未接管。'}
-        if(Get-NetTCPConnection -State Listen -LocalPort 13300 -ErrorAction SilentlyContinue){Fail 16 '127.0.0.1 的 13300 端口被占用，未改变现有服务。'}
     }
     Protect-CidPrivate "$root\local"
     $installerLock=[IO.File]::Open("$root\local\operation.lock",'OpenOrCreate','ReadWrite','None')
@@ -106,7 +105,7 @@ try{
           if($Mirror -eq 'ustc'){$template=$template.Replace('https://deb.debian.org','https://mirrors.ustc.edu.cn')}
           $marker=if($Cpu){'new-cpu'}else{'new'}
           Write-CidAtomic $pending $marker
-          Write-CidAtomic "$root\.env" $template
+          Write-CidAtomic "$root\.env" ($template.TrimEnd()+[char]10+"CID_LOCAL_PORT=$(New-CidLocalPort)"+[char]10)
        }
        try{& ./windows/Initialize-Cid.ps1 -NodeText $entry -NodeIP $NodeIP -BackupDNS $BackupDNS -DeferVolumes}
        finally{$entry.Dispose()}
@@ -131,16 +130,21 @@ try{
         Test-CidNodeConfig $netTag ([IO.File]::ReadAllText("$root\local\secrets\node.json")) ([IO.File]::ReadAllLines("$root\local\secrets\node.pin")[0])
         New-CidCandidate $tag
     }
+    # Only a pending first install can reselect a port during a long build.
+    $port=Get-CidLocalPort
+    if(!(Test-CidFreePort $port)){
+        $cfg=[IO.File]::ReadAllText("$root\.env")
+        if($cfg -notmatch '(?m)^CID_LOCAL_PORT=' -or !(Test-Path $pending)){throw 'UNSAFE_BINDING'}
+        $port=New-CidLocalPort
+        Write-CidAtomic "$root\.env" ($cfg -replace '(?m)^CID_LOCAL_PORT=[0-9]+',"CID_LOCAL_PORT=$port")
+        Invoke-CidStage { Build-CidServices }
+    }
     Step 6 '启动网络和桌面，等待健康检查'
     if($Lab){
-        $listen=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,0);$listen.Start()
-        $port=$listen.LocalEndpoint.Port;$listen.Stop()
-        if($port -in 13300,3000,14443){throw 'Reserved lab port'}
         $override=@"
 services:
   net:
     image: claude-in-docker/net:$tag
-    ports: !override ["127.0.0.1:${port}:3000/tcp"]
   desktop:
     image: claude-in-docker/desktop:$tag
 networks:
@@ -159,10 +163,10 @@ networks:
         docker tag claude-in-docker/desktop:candidate claude-in-docker/desktop:local
         if($LASTEXITCODE){throw 'Local release unavailable'}
         Start-CidStack local $Cpu
-        $desktop='claude-in-docker-desktop-1';$port=13300
+        $desktop='claude-in-docker-desktop-1'
     }
     Step 7 '验证登录入口、桌面和出网路径'
-    $status=curl.exe -sS --noproxy '*' -H 'Host: 127.0.0.1:13300' --max-time 8 -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"
+    $status=curl.exe -sS --noproxy '*' --max-time 8 -o NUL -w '%{http_code}' "http://127.0.0.1:$port/"
     if($LASTEXITCODE -or $status -ne '401'){throw 'Invalid anonymous entry'}
     docker exec $desktop sh -ec 'cid-web-ready; test ! -e /run/secrets/desktop_password; test ! -e /run/secrets/relay_backend; test "$(id -u)" = 1000; test -w /workspace; test -w "$HOME"; curl --noproxy "*" -fsS --max-time 15 -o /dev/null https://example.org/'
     if($LASTEXITCODE){throw 'Readiness check failed'}
@@ -172,11 +176,12 @@ networks:
     }
     Write-CidAtomic "$root\local\installed" '2'
     [IO.File]::Delete($pending)
-    Step 8 '桌面已就绪。首次打开 Chrome 前，可在 CǐD 控制台选择密钥环自动解锁。'
+    Step 8 "本机入口 127.0.0.1:$port。请在控制台确认密钥环设置，随后打开桌面。"
 }catch{
     $message=$_.Exception.Message
     if(!$Wizard){[Console]::Error.WriteLine('Failed at step '+$step+', line '+$_.InvocationInfo.ScriptLineNumber)}
     switch($message){
+        'UNSAFE_BINDING' {Fail 16 '本机端口被占用或配置冲突。请检查 .env 和系统环境变量。'}
         'DOCKER_MISSING' {Fail 11 '请安装 Docker Desktop，选用 WSL 2 Linux 引擎，然后重试。'}
         'DOCKER_OFFLINE' {Fail 12 'Docker 尚未启动。请确认安装已完成、协议已接受、WSL 2 正常。'}
         'DOCKER_CONTEXT' {Fail 12 '请使用本机 Docker Desktop Linux 引擎。'}

@@ -54,7 +54,8 @@ Chrome 启动时若发现其他主机留下的配置锁，会在主界面加载�
 |---|---|
 | `claude-desktop` | 启动官方应用，仅在新主窗口超界时调整位置或最大化。短屏限制该程序的缩放，避免最低高度超出工作区 |
 | `cid-code` | 在 `/workspace` 用 Xfce Terminal 打开 Claude Code。已配对 Windows 工作账户时，使用 `/workspace/code` 并追加协同说明 |
-| `cid-quick` | 启动常用程序，调主题、壁纸、缩放，进入 Xfce 设置 |
+| `cid-quick` | 启动常用程序，检查 Claude 更新，调主题、壁纸、缩放，进入 Xfce 设置 |
+| `cid-updates` | 在「快捷操作 → 更新 Claude」检查 Claude Desktop 和 Claude Code 稳定版。发现新版时保存工作、退出 Claude，再点「立即更新」。需要 Debian sudo 权限，仅修改当前容器，不重启桌面。无 sudo 或需同步基础镜像时请用 Windows 控制台更新。 |
 | `cid-transfer` | 打开文件交换目录，拒绝以符号链接替代交换根目录 |
 | `cid-display status` | 查看当前设置。可选 `light`、`dark`、`stock`、`standard`、`larger` 和 `restore` |
 | `hostrun --check` | 仅在 Windows 本地主动配对后可用 |

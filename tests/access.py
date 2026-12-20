@@ -29,8 +29,17 @@ else:
         if len(hosts)!=1 or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}",hosts[0]):
             raise SystemExit("Configure the relay before testing it")
         host=hosts[0]
-    authority=host+(":14443" if remote else ":13301" if mode=="lab" else ":13300")
-    target={"lab":("127.0.0.1",13301),"local":("127.0.0.1",13300),"preview":("127.0.0.1",13443),"public":(host,14443)}[mode]
+    port=13300
+    if mode=="local":
+        import re
+        cfg=(base.parent.parent/".env").read_text(encoding="utf-8-sig")
+        lines=[s for s in cfg.splitlines() if re.match(r"(?i)^\s*(export\s+)?CID_LOCAL_PORT\b",s)]
+        if lines:
+            if len(lines)!=1 or not re.fullmatch(r"CID_LOCAL_PORT=(13300|[23][0-9]{4}|4[0-8][0-9]{3})",lines[0]):
+                raise SystemExit("Invalid local port")
+            port=int(lines[0].split("=")[1])
+    authority=host+(":14443" if remote else ":13301" if mode=="lab" else f":{port}")
+    target={"lab":("127.0.0.1",13301),"local":("127.0.0.1",port),"preview":("127.0.0.1",13443),"public":(host,14443)}[mode]
 origin=("https://" if remote else "http://")+authority
 def connect():
     s=socket.create_connection(target,timeout=12)

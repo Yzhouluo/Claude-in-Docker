@@ -12,8 +12,6 @@ using System.Security.Cryptography;
 
 namespace ClaudeInDocker {
   public partial class DesktopWindow {
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,int msg,IntPtr w,IntPtr l);
-    const int ConnectMessage=0x8000+109;
     const int MenuDashboard=0x2160;
     readonly Timer diskTimer=new Timer{Interval=60000};
     int warned;
@@ -69,13 +67,27 @@ namespace ClaudeInDocker {
         Font=new Font("Microsoft YaHei UI",pt,bold?FontStyle.Bold:FontStyle.Regular),ForeColor=color};
       f.Controls.Add(l);return l;
     }
-    static Button ActionAt(Control f,string text,int x,int y,int w,bool primary=false){
-      var b=new Button{Text=text,Left=x,Top=y,Width=w,Height=38,
-        BackColor=primary?Color.FromArgb(24,94,197):Color.White,
-        ForeColor=primary?Color.White:Color.FromArgb(25,53,88),FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+    // WinForms draws disabled flat buttons with system gray text even on blue.
+    // Give each unavailable action a neutral surface and keep active checks legible.
+    static void StyleAction(Button b,bool primary){
+      b.BackColor=primary?Color.FromArgb(24,94,197):Color.White;
+      b.ForeColor=primary?Color.White:Color.FromArgb(25,53,88);
       b.FlatAppearance.BorderColor=primary?b.BackColor:Color.FromArgb(202,215,229);
       b.FlatAppearance.MouseOverBackColor=primary?Color.FromArgb(15,78,169):Color.FromArgb(232,242,255);
       b.FlatAppearance.MouseDownBackColor=primary?Color.FromArgb(11,66,142):Color.FromArgb(217,233,255);
+    }
+    static Button ActionAt(Control f,string text,int x,int y,int w,bool primary=false){
+      var b=new Button{Text=text,Left=x,Top=y,Width=w,Height=38,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+      StyleAction(b,primary);
+      b.EnabledChanged+=delegate{
+        if(!b.Enabled){
+          b.BackColor=Color.FromArgb(240,243,247);
+          b.FlatAppearance.BorderColor=Color.FromArgb(221,228,236);
+        }else{
+          b.BackColor=primary?Color.FromArgb(24,94,197):Color.White;
+          b.FlatAppearance.BorderColor=primary?b.BackColor:Color.FromArgb(202,215,229);
+        }
+      };
       f.Controls.Add(b);return b;
     }
     static async Task<string[]> InvokeControl(string op){
@@ -91,7 +103,7 @@ namespace ClaudeInDocker {
         return lines;
       }
     }
-    void Dashboard(bool standalone,bool preview=false){
+    void Dashboard(bool standalone,bool preview=false,string page=null,bool demo=false){
       using(var f=new Form())
       using(var timer=new Timer{Interval=30000}){
         f.SuspendLayout();
@@ -100,7 +112,7 @@ namespace ClaudeInDocker {
         f.AutoScaleDimensions=new SizeF(96,96);f.AutoScaleMode=AutoScaleMode.Dpi;
         f.BackColor=Color.FromArgb(244,247,251);f.StartPosition=FormStartPosition.CenterScreen;
         f.FormBorderStyle=FormBorderStyle.FixedDialog;f.MaximizeBox=false;f.MinimizeBox=standalone;
-        f.ClientSize=new Size(616,500);f.AutoScroll=true;
+        f.ClientSize=new Size(616,535);f.AutoScroll=true;
         var ink=Color.FromArgb(24,45,73);var muted=Color.FromArgb(75,96,119);
         var blue=Color.FromArgb(25,92,185);
         var logo=new PictureBox{Image=Icon.ToBitmap(),Left=24,Top=20,Width=44,Height=44,SizeMode=PictureBoxSizeMode.Zoom};
@@ -126,37 +138,55 @@ namespace ClaudeInDocker {
         var tools=ActionAt(f,"检查与更新",314,349,132);
         var history=ActionAt(f,"系统与备份",459,349,133);
         stop.ForeColor=Color.FromArgb(157,54,46);
-        var info=LabelAt(f,"正在读取本机容器状态…",24,400,568,46,9,blue);
-        LabelAt(f,"停止或重启会关闭桌面应用并断开远程连接。关闭控制台将保留容器运行。",24,450,573,35,8.5f,muted);
-        bool working=false,ready=false;
+        var info=LabelAt(f,"正在读取本机容器状态…",24,436,568,46,9,blue);
+        LabelAt(f,"停止或重启会关闭桌面应用并断开远程连接。关闭控制台将保留容器运行。",24,484,573,35,8.5f,muted);
+        var keep=new CheckBox{Text="关闭窗口后驻留系统托盘",Checked=demo||KeepTray,Left=24,Top=396,Width=261,Height=33,
+          ForeColor=ink,Cursor=Cursors.Hand,UseVisualStyleBackColor=true};
+        f.Controls.Add(keep);
+        var trayHint=LabelAt(f,"",292,395,305,34,8.8f,muted);
+        Action trayText=delegate{trayHint.Text=keep.Checked?"双击托盘图标打开控制台":"关闭所有窗口后将退出客户端";};
+        trayText();
+        bool reverting=false;
+        keep.CheckedChanged+=delegate{
+          if(reverting||preview)return;
+          try{
+            SaveTray(keep.Checked);trayText();
+            if(session!=null)session.PreferenceChanged();
+          }catch{
+            reverting=true;keep.Checked=demo||KeepTray;reverting=false;trayText();
+            MessageBox.Show(f,"无法保存托盘设置，请检查本机目录的写入权限。","CǐD",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+          }
+        };
+        bool working=false,ready=false,changing=false;
         Func<string,Task> run=async op=>{
-          if(working)return;
-          working=true;
-          var buttons=new[]{start,stop,restart,refresh,connect,ring,tools,history};
+          if(working||f.IsDisposed)return;
+          working=true;changing=op!="status";
+          var buttons=changing?new[]{start,stop,restart,refresh,connect,ring,tools,history}:new[]{start,stop,restart,refresh,ring};
           foreach(var b in buttons)b.Enabled=false;
-          int level;values[3].Text=ReadSpace(out level);
+          int level=0;values[3].Text=demo?"D:    可用 268 GiB    /    512 GiB":ReadSpace(out level);
           values[3].ForeColor=level==0?ink:Color.Firebrick;
           diskNote.Text=level==2?"空间紧张，请立即清理数据盘":level==1?"可用不足 40 GiB，请及时腾出空间":"低于 40 GiB 提醒，低于 15 GiB 再次提醒";
           if(op!="status")info.Text="正在执行，请稍候…";
           try{
-            var lines=await InvokeControl(op);
+            var lines=demo?new[]{"运行正常    ·    8 GiB 上限","运行正常    ·    1 GiB 上限","手动解锁","仅本机访问"}:await InvokeControl(op);
             if(f.IsDisposed)return;
             for(int i=0;i<3;i++){
               values[i].Text=lines[i];
               values[i].ForeColor=lines[i].Contains("正常")||lines[i].Contains("已解锁")?Color.FromArgb(13,115,91):ink;
             }
-            mode.Text="本机控制台    /    "+lines[3];
+            mode.Text=(demo?"127.0.0.1:32618":new Uri(Origin).Authority)+"   /   "+lines[3];
             ready=lines[0].Contains("正常")&&lines[1].Contains("正常");
             info.Text=op=="disable"?"已取消自动解锁。现有会话保持解锁，重启后可在凭据窗口查看恢复密码。":
-              ready?"桌面已就绪。左侧栏可切换全屏。F11 切换全屏，Ctrl + Alt + Home 打开控制台。":"连接时会自动启动桌面。仅查看状态不会启动容器。";
-            if(op=="stop"&&!standalone)Fail("桌面已停止。重新连接时会自动启动。");
+              ready?(!demo&&File.Exists(Path.Combine(Root,"local",FolderName,"keyring.auto"))?"桌面已就绪。F11 切换全屏，Ctrl + Alt + Home 打开控制台。":"首次进入前，可设置密钥环或查看登录凭据。点击「打开桌面」继续。"):"连接时会自动启动桌面。仅查看状态不会启动容器。";
+            if(session!=null&&(op=="stop"||op=="restart"||op=="start"))session.DesktopChanged(op=="stop");
+            connect.Text=ready?"打开桌面":"连接桌面";
           }catch{
             if(f.IsDisposed)return;
             for(int i=0;i<3;i++){values[i].Text="状态不可用";values[i].ForeColor=muted;}
-            mode.Text="本机控制台";
+            mode.Text=new Uri(Origin).Authority+"   /   状态不可用";
             info.Text=op=="enable"?"无法托管。请检查是否已有手动密钥环。已保留原数据。":"请检查 Docker Desktop 和桌面状态，或运行 cid.cmd doctor。";
           }finally{
-            working=false;
+            working=false;changing=false;
             if(!f.IsDisposed)foreach(var b in buttons)b.Enabled=true;
           }
         };
@@ -165,11 +195,14 @@ namespace ClaudeInDocker {
         restart.Click+=async delegate{if(Confirm(f,"重启桌面和网络容器"))await run("restart");};
         refresh.Click+=async delegate{await run("status");};
         creds.Click+=delegate{AccessCard();};
-        tools.Click+=delegate{Maintenance();};
+        tools.Click+=async delegate{Maintenance();if(!f.IsDisposed)await run("status");};
+        f.Tag=(Action<string>)delegate(string selected){
+          if(selected=="credentials")creds.PerformClick();
+          if(selected=="maintenance")tools.PerformClick();
+        };
         history.Click+=async delegate{
           if(Backups(f)){
-            if(standalone)Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--connect"){UseShellExecute=false});
-            else{f.Tag=true;f.Close();return;}
+            if(session!=null)session.DesktopChanged(false);
           }
           await run("status");
         };
@@ -181,20 +214,25 @@ namespace ClaudeInDocker {
             await run(auto?"disable":"enable");
         };
         connect.Click+=delegate{
-          if(standalone)Process.Start(new ProcessStartInfo(Application.ExecutablePath,"--connect"){UseShellExecute=false});
-          else{f.Tag=true;f.Close();}
+          if(session!=null)session.Post(()=>session.ShowDesktop(false));
         };
         timer.Tick+=async delegate{if(!working&&Form.ActiveForm==f)await run("status");};
-        f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(working&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+        f.FormClosing+=delegate(object s,FormClosingEventArgs e){
+          if(changing&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;
+          if(!e.Cancel&&session!=null&&e.CloseReason==CloseReason.UserClosing)session.ReturnFocus(f);
+        };
         f.Shown+=async delegate{
           FitToScreen(f);
+          if(session!=null)session.ConsoleReady(f);
+          if(page!=null)f.BeginInvoke((Action)delegate{((Action<string>)f.Tag)(page);});
           await run("status");
+          if(f.IsDisposed||!f.Visible)return;
           if(preview){
             {
               // Draw only the status surface. Never render credentials.
               using(var all=new Bitmap(f.Width,f.Height)){
                 f.DrawToBitmap(all,new Rectangle(Point.Empty,f.Size));
-                all.Save(Path.Combine(Root,@"local\qa\console.png"),System.Drawing.Imaging.ImageFormat.Png);
+                all.Save(Path.Combine(Root,demo?@"local\qa\console-demo.png":@"local\qa\console.png"),System.Drawing.Imaging.ImageFormat.Png);
               }
             }
             f.Close();
@@ -202,8 +240,9 @@ namespace ClaudeInDocker {
         };
         f.ResumeLayout(true);
         if(preview){f.ShowInTaskbar=false;f.Opacity=0;}
-        if(standalone)f.ShowDialog();else f.ShowDialog(this);
-        if(!standalone && f.Tag!=null)BeginInvoke((Action)(async delegate{await Connect();}));
+        if(session!=null)Application.Run(f);
+        else if(standalone)f.ShowDialog();else f.ShowDialog(this);
+
       }
     }
     static bool Confirm(Form f,string title){

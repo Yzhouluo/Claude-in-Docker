@@ -8,4 +8,5 @@ if(!$Tab){
     return
 }
 # Never put even a short-lived ticket in a browser's process arguments.
-Start-Process 'http://127.0.0.1:13300/'
+. "$root/windows/Runtime.ps1"
+Start-Process "http://127.0.0.1:$(Get-CidLocalPort)/"

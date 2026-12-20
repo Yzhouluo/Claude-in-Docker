@@ -11,10 +11,10 @@ namespace ClaudeInDocker {
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
     const int HotScreen=0x383, HotDashboard=0x384, HotSpace=0x385;
     readonly string localScope=Guid.NewGuid().ToString("N");
-    bool showingConsole;
     bool registeredScreen,registeredDashboard,registeredSpace;
     void BindKeys(bool focused){
       if(!IsHandleCreated)return;
+      focused=focused&&Visible&&Enabled&&GetForegroundWindow()==Handle;
       if(registeredScreen)UnregisterHotKey(Handle,HotScreen);
       if(registeredDashboard)UnregisterHotKey(Handle,HotDashboard);
       if(registeredSpace)UnregisterHotKey(Handle,HotSpace);
@@ -26,12 +26,11 @@ namespace ClaudeInDocker {
     protected override void OnDeactivate(EventArgs e){BindKeys(false);base.OnDeactivate(e);}
     protected override void OnHandleDestroyed(EventArgs e){BindKeys(false);base.OnHandleDestroyed(e);}
     void OpenDashboard(){
-      if(showingConsole||!Visible||!Enabled)return;
+      if(!Visible||!Enabled)return;
 #if CID_LAB
-      if(windowTest){consoleCount++;if(consoleCount==1)Dashboard(false,true);return;}
+      if(windowTest)consoleCount++;
 #endif
-      showingConsole=true;
-      try{Dashboard(false);}finally{showingConsole=false;if(!IsDisposed)view.Focus();}
+      if(session!=null)session.ShowConsole();
     }
     void ToggleScreen(){
       if(view.CoreWebView2!=null && view.CoreWebView2.ContainsFullScreenElement){

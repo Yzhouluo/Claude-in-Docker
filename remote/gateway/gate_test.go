@@ -16,6 +16,19 @@ import (
 	"time"
 )
 
+func TestLoopbackAuthority(t *testing.T) {
+	for _, p := range []string{"13300", "20000", "48999"} {
+		if loopbackAuthority(p) != "127.0.0.1:"+p {
+			t.Fatal("valid port rejected")
+		}
+	}
+	for _, p := range []string{"", "3000", "49000", "020000", "+20000", "0.0.0.0:20000"} {
+		if loopbackAuthority(p) != "" {
+			t.Fatal("invalid authority accepted")
+		}
+	}
+}
+
 func mock(secure bool, d time.Duration) *gate {
 	g := &gate{remote: secure, host: "127.0.0.1:13300", origin: "http://127.0.0.1:13300", cookie: "cid", password: fingerprint("test-only"), backend: fingerprint("machine"), expires: d}
 	if secure {

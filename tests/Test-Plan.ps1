@@ -18,7 +18,7 @@ try{
    $desk=$cfg.services.desktop
    $net=$cfg.services.net
    Assert-Contract ((($cfg.services.Keys|Sort-Object)-join ',') -eq 'desktop,net' -and $cfg.name -eq 'claude-in-docker' -and $desk.network_mode -eq 'service:net' -and !$desk.networks -and $desk.depends_on.net.condition -eq 'service_healthy') "$mode / two CID services, one network namespace, healthy dependency"
-   Assert-Contract ($net.ports.Count -eq 1 -and $net.ports[0].host_ip -eq '127.0.0.1' -and $net.ports[0].published -eq '13300' -and $net.ports[0].target -eq 3000 -and !$desk.ports) "$mode / loopback only"
+   Assert-Contract ($net.ports.Count -eq 1 -and $net.ports[0].host_ip -eq '127.0.0.1' -and $net.ports[0].published -eq [string](Get-CidLocalPort) -and $desk.environment.CID_LOCAL_PORT -eq [string](Get-CidLocalPort) -and $net.ports[0].target -eq 3000 -and !$desk.ports) "$mode / loopback only"
    $admin=Test-CidSudoMode $mode
    if($admin){Assert-CidAdminCaps $desk.cap_add}
    Assert-Contract ($net.read_only -and $net.cap_add.Count -eq 1 -and $net.cap_add -contains 'NET_ADMIN' -and $net.devices.Count -eq 1 -and $net.devices[0].source -eq '/dev/net/tun' -and ($admin -or !$desk.cap_add) -and !$desk.devices -and $desk.user -eq '1000:1000') "$mode / desktop policy and isolated TUN"

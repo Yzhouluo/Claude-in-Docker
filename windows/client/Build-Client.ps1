@@ -22,7 +22,7 @@ try{
  $extra=@()
  $folder=switch($Mode){'release'{'windows'} 'candidate'{'candidate'} 'lab'{$extra=@('/define:CID_LAB');'lab'}}
  $out=Join-Path $root "dist/$folder"
- if(Get-Process 'CǐD' -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$out\CǐD.exe"}){throw 'Close the selected Windows client before rebuilding it.'}
+ if(Get-Process 'CǐD' -ErrorAction SilentlyContinue|Where-Object {$_.Path -eq "$out\CǐD.exe"}){throw '请在系统托盘右键 CǐD 并选择“退出客户端”，然后重新构建。'}
  [IO.Directory]::CreateDirectory($out)|Out-Null
  foreach($name in 'lib/net462/Microsoft.Web.WebView2.Core.dll','lib/net462/Microsoft.Web.WebView2.WinForms.dll','runtimes/win-x64/native/WebView2Loader.dll'){
   $path=Join-Path $w $name
@@ -32,7 +32,7 @@ try{
  }
  Copy-Item "$w/LICENSE.txt","$w/NOTICE.txt" -Destination $out -Force
  $exe=Join-Path $out 'CǐD.exe'
- & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @extra /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 /win32icon:assets\cid.ico /win32manifest:windows\client\client.manifest "/out:$exe" /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Net.Http.dll "/reference:$out\Microsoft.Web.WebView2.Core.dll" "/reference:$out\Microsoft.Web.WebView2.WinForms.dll" /reference:System.Security.dll /reference:System.Web.Extensions.dll windows\client\Client.cs windows\client\Dashboard.cs windows\client\Backups.cs windows\client\WindowControls.cs /resource:windows\client\NativeSidebar.js,NativeSidebar.js windows\client\Credentials.cs windows\client\WindowTest.cs windows\client\ClipboardBridge.cs windows\client\ClipboardTest.cs
+ & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" @extra /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 /win32icon:assets\cid.ico /win32manifest:windows\client\client.manifest "/out:$exe" /reference:System.dll /reference:System.Core.dll /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Net.Http.dll "/reference:$out\Microsoft.Web.WebView2.Core.dll" "/reference:$out\Microsoft.Web.WebView2.WinForms.dll" /reference:System.Security.dll /reference:System.Web.Extensions.dll windows\client\Client.cs windows\client\ClientSession.cs windows\client\Maintenance.cs windows\client\Dashboard.cs windows\client\Backups.cs windows\client\WindowControls.cs /resource:windows\client\NativeSidebar.js,NativeSidebar.js windows\client\Credentials.cs windows\client\WindowTest.cs windows\client\TrayTest.cs windows\client\ClipboardBridge.cs windows\client\ClipboardTest.cs
  if($LASTEXITCODE){throw 'Windows client compilation failed'}
  $proc=Start-Process -WindowStyle Hidden -FilePath $exe -ArgumentList '--self-test' -PassThru -Wait
  if($proc.ExitCode){throw "Windows WebView2/icon test failed $($proc.ExitCode)"}
@@ -42,6 +42,7 @@ try{
    $link=$shell.CreateShortcut($file)
    if($link.TargetPath -and $link.TargetPath -ne $exe){throw 'Shortcut name already used'}
    $link.TargetPath=$exe
+   $link.Arguments=''
    $link.IconLocation="$exe,0"
    $link.WorkingDirectory=$out
    $link.Description='CǐD · Claude-in-Docker'
@@ -49,16 +50,12 @@ try{
    if($shell.CreateShortcut($file).TargetPath -ne $exe){throw 'Shortcut verification failed'}
    "Verified $file"
    $panel=Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'CǐD 控制台.lnk'
-   $consoleLink=$shell.CreateShortcut($panel)
-   if($consoleLink.TargetPath -and $consoleLink.TargetPath -ne $exe){throw 'Control shortcut already used'}
-   $consoleLink.TargetPath=$exe
-   $consoleLink.WorkingDirectory=$out
-   $consoleLink.Arguments='--console'
-   $consoleLink.Description='Claude-in-Docker · 本机控制台'
-   $consoleLink.IconLocation="$exe,0"
-   $consoleLink.Save()
-   if($shell.CreateShortcut($panel).Arguments -ne '--console'){throw 'Console shortcut verification failed'}
-   "Verified $panel"
+   if(Test-Path -LiteralPath $panel -PathType Leaf){
+     $consoleLink=$shell.CreateShortcut($panel)
+     if($consoleLink.TargetPath -eq $exe -and $consoleLink.Arguments -ceq '--console'){
+       Remove-Item -LiteralPath $panel
+     }
+   }
  }
  (Get-Item -LiteralPath $exe).VersionInfo | Select-Object ProductName,FileDescription,FileVersion
 }finally{Pop-Location}

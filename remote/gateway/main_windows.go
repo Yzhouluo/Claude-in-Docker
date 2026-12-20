@@ -62,7 +62,7 @@ func safeBackend(backend string) func() bool {
 	tr := &http.Transport{Proxy: nil}
 	client := http.Client{Transport: tr, Timeout: 3 * time.Second, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
 	return func() bool {
-		r, _ := http.NewRequest("GET", "http://127.0.0.1:13300/cid/probe", nil)
+		r, _ := http.NewRequest("GET", "http://"+localAuthority+"/cid/probe", nil)
 		r.Header.Set("Authorization", "Bearer "+backend)
 		res, e := client.Do(r)
 		if e != nil {

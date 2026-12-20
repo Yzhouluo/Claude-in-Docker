@@ -1,4 +1,5 @@
 #requires -Version 7
+param([int]$ExpectedPort)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
@@ -6,6 +7,7 @@ Set-Location -LiteralPath $root
 try{
     Wait-CidDocker
     $lock=[IO.File]::Open("$root\local\operation.lock",'OpenOrCreate','ReadWrite','None')
+    if($ExpectedPort -and $ExpectedPort -ne (Get-CidLocalPort)){throw 'UNSAFE_BINDING'}
     Resume-CidDesktop
     if(Test-Path -LiteralPath "$root/local/secrets/keyring.auto"){
         . ./windows/Keyring.ps1

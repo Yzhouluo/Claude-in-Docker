@@ -51,7 +51,7 @@ function Build-CidServices([switch]$RelayOnly) {
         go test -count=1 -timeout 45s .
         if($LASTEXITCODE){throw 'Gateway tests'}
         $profile=Get-CidRelayProfile -Required:$RelayOnly
-        $flags='-s -w'
+        $flags='-s -w -X main.localAuthority=127.0.0.1:'+(Get-CidLocalPort)
         if($profile){
             Assert-CidRelayPolicy -Required
             $flags+=' -X main.fqdn='+$profile.Domain
@@ -69,6 +69,7 @@ function Build-CidServices([switch]$RelayOnly) {
     } finally { $env:GOOS='windows'; Pop-Location }
 }
 function Get-CidStack([string]$Mode,[bool]$Cpu=$false) {
+    $null=Get-CidLocalPort
     $files=@('compose','-f','compose.yaml')
     $env:CID_SAME_DRIVE=[string][int](Test-CidSameDrive)
     if(Test-CidSudoMode $Mode){$files+=@('-f','compose.admin.yaml')}
