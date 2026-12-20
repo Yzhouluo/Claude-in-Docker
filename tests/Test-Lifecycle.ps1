@@ -2,7 +2,7 @@
 # A second two-container installation. Only public build inputs and the
 # operator's existing read-only network profile are used. No personal volumes,
 # relay service, login verifier, desktop password or host directories are shared.
-param([switch]$Quick)
+param([switch]$Quick,[ValidatePattern('^(candidate|setup-[a-f0-9]{12})$')][string]$CandidateTag='candidate')
 $ErrorActionPreference='Stop'
 $source=Split-Path $PSScriptRoot
 $root=$source
@@ -22,7 +22,9 @@ $live=Get-CidDesktop
 $oldId=$live.Id
 $oldPair=Get-CidVolumeSelection
 foreach($name in 'desktop:local','net:local','desktop:candidate'){
-    $images[$name]=Get-CidDigest "claude-in-docker/$name"
+    # Use a separately built setup image without replacing the operator's candidate.
+    $ref=if($name -eq 'desktop:candidate'){"desktop:$CandidateTag"}else{$name}
+    $images[$name]=Get-CidDigest "claude-in-docker/$ref"
 }
 function Check-Drill([bool]$Ok,[string]$What){
     if(!$Ok){throw "Failed drill: $What"}

@@ -12,7 +12,7 @@
 
 ## 开始使用
 
-> 本页介绍 `main` 分支。要使用控制台默认入口、托盘和随机端口，请下载 [main 源码](https://github.com/Yzhouluo/Claude-in-Docker/archive/refs/heads/main.zip) 并运行 **Setup.cmd**。使用已有 [v1.5.1 安装包](docs/releases/v1.5.1.md) 时，请按该版说明操作。
+> **v1.6.0** 已将 Windows 入口统一到控制台。新安装按下面步骤操作。已有桌面请先阅读[原目录升级步骤](windows/README.md#升级整个-cǐd-版本)，保留 `.env` 与 `local/`。[查看本版变化](docs/releases/v1.6.0.md)
 
 1. 准备 Windows x64、使用 WSL 2 Linux 引擎的 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。先确认 Docker 正常运行。显卡可以选用 NVIDIA，也可以选 CPU 模式。
 2. 准备一个你有权使用的 **VLESS TCP Reality** 单节点和可信的节点公网 IPv4。只有域名时，向导可按需解析一次。日常连接使用独立节点，不跟随 Windows 系统代理切换。

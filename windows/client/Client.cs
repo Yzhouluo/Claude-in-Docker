@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.5.1.0")]
-[assembly:AssemblyFileVersion("1.5.1.0")]
+[assembly:AssemblyVersion("1.6.0.0")]
+[assembly:AssemblyFileVersion("1.6.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {

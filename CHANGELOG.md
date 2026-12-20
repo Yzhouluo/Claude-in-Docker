@@ -1,6 +1,8 @@
 # 版本记录
 
-## 未发布 · main
+## [1.6.0](https://github.com/Yzhouluo/Claude-in-Docker/releases/tag/v1.6.0) · 2026-12-20
+
+[发行说明](docs/releases/v1.6.0.md) · [从 1.5.1 升级](windows/README.md#升级整个-cǐd-版本) · [验收范围](docs/verification.md)
 
 - Windows 统一为单一控制台入口，支持独立桌面窗口、单实例唤回和可关闭的托盘驻留。修复高缩放下恢复按钮被截断、检查状态高亮错误及加载时误报没有备份的问题。
 - 新装随机分配本机回环端口。客户端、浏览器、网关校验、健康检查与中转共用安装配置，保留已有安装端口。

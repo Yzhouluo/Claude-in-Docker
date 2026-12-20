@@ -27,7 +27,7 @@
 
 在项目目录中使用 PowerShell 7，保存工作并备份后切换。启用时将 `cid-sudo-v1` 写入 `local/admin.enabled`（纯文本，不带 BOM），停用时移走这个文件。执行 `.\cid.cmd start` 重新应用配置，控制台的普通重启只重用现有容器。禁用后先重新部署，再打开 Windows 客户端。历史镜像可能没有安装 sudo，回滚旧版前先停用此选项。
 
-- 运行 `sudo -n id` 检查授权，使用 `sudo apt update` 更新索引。CǐD 1.5 管理的重建与升级会先保存系统。若希望把软件放入每次新安装的基础版本，可在 Windows 使用 `.\cid.cmd apps add 包名`，检查候选镜像后保存工作并运行 `.\cid.cmd apps apply`。
+- 运行 `sudo -n id` 检查授权，使用 `sudo apt update` 更新索引。CǐD 1.5 及后续版本管理的重建与升级会先保存系统。若希望把软件放入每次新安装的基础版本，可在 Windows 使用 `.\cid.cmd apps add 包名`，检查候选镜像后保存工作并运行 `.\cid.cmd apps apply`。
 - `ping -c 1 127.0.0.1` 检查本地协议栈。网关不放行公网 ICMP。用 `getent hosts claude.ai` 和 `curl -I https://claude.ai` 分别验证 DNS 和 HTTPS，站点仍可能要求登录或验证。
 
 ## 登录密钥环

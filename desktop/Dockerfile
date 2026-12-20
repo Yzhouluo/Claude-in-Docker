@@ -91,7 +91,7 @@ COPY capacity.c /tmp/capacity.c
 RUN cc -Wall -Werror=implicit-function-declaration -O2 -shared -fPIC -Wl,-z,relro,-z,now -o /tmp/cid-capacity.so /tmp/capacity.c $(pkg-config --libs --cflags thunarx-3)
 
 FROM desktop AS release
-LABEL io.cid.release="1.5.1" io.cid.storage="1"
+LABEL io.cid.release="1.6.0" io.cid.storage="1"
 USER root
 COPY --from=extension-build /tmp/cid-capacity.so /usr/lib/x86_64-linux-gnu/thunarx-3/cid-capacity.so
 RUN set -eu; printf '%s\n' 'cid ALL=(ALL:ALL) NOPASSWD: ALL' >/etc/sudoers.d/cid; \
