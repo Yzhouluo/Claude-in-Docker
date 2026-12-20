@@ -1,0 +1,72 @@
+<p align="center"><img src="assets/cid-256.png" alt="CǐD" width="92"></p>
+
+# Claude-in-Docker · CǐD
+
+在 Windows 上运行一套有独立工作区和网络出口的 Debian 桌面。打开 Windows 客户端或本机浏览器，就能使用 Claude Desktop、Claude Code、Chrome、终端和中文输入法。关闭窗口后，桌面和任务可以继续运行。
+
+**[下载 Windows x64 安装包](https://github.com/Yzhouluo/Claude-in-Docker/releases/latest)**　·　[安装手册](windows/README.md)　·　[系统与备份](docs/persistence-plan.md)　·　[安全边界](SECURITY.md)　·　[English](docs/quickstart-en.md)
+
+![CǐD 的 Debian 桌面与快捷操作窗口](docs/preview/light.png)
+
+[深色桌面](docs/preview/dark.png)　·　[Windows 控制台](docs/preview/control.png)　·　[侧栏与剪贴板](docs/control.md)　·　[版本记录](CHANGELOG.md)
+
+## 开始使用
+
+1. 准备 Windows x64、使用 WSL 2 Linux 引擎的 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。先确认 Docker 正常运行。显卡可以选用 NVIDIA，也可以选 CPU 模式。
+2. 准备一个你有权使用的 **VLESS TCP Reality** 单节点和可信的节点公网 IPv4。只有域名时，向导可按需解析一次。日常连接使用独立节点，不跟随 Windows 系统代理切换。
+3. 从 [Releases](https://github.com/Yzhouluo/Claude-in-Docker/releases) 下载名称以 `Windows-x64.zip` 结尾的包及 `SHA256SUMS`，按[校验步骤](windows/README.md#验证下载)核对。完整解压到受信任的本机目录，双击 **CID-Setup.exe**。源码包使用 **Setup.cmd**。安装目录需要保留。
+4. 在向导中导入节点并开始安装。首次运行要联网下载第三方软件并在本机构建镜像，请预留足够的时间和磁盘空间。完成后点 **打开桌面**。Claude 账号、使用资格和订阅由用户自行准备。
+
+> 新安装仅开放 Windows 回环地址。无需 VPS，无需为 Docker 单独安装 Ubuntu。公开包不附带代理节点、账号、用户镜像或第三方安装包。此项目为独立社区项目，与 Anthropic、Docker 没有官方隶属关系。
+
+## 两个容器如何协作
+
+| 服务 | 职责 | 持久数据 |
+|---|---|---|
+| `desktop` | Debian 13、Xfce、Selkies、应用和本地认证网关 | `/home/cid` 和 `/workspace` 独立卷，另有受管理的系统恢复点 |
+| `net` | 专用节点、TUN、加密 DNS 和 nftables 防火墙 | 只读挂载私有节点配置，负责 Windows 回环端口映射 |
+
+两者共享网络命名空间。桌面等待网络就绪，代理故障时阻止直接外连。安装下载与运行时流量的路径不同，详见[网络与 DNS](net/README.md)。可选的 [VPS 中转](remote/README.md)在 Windows 和 VPS 上独立部署，与 [Windows SSH 协同](windows/README.md#windows-ssh-协同)互斥。
+
+## 常用入口
+
+| 需要做什么 | 操作 |
+|---|---|
+| 进入桌面 | 双击 **Claude-in-Docker · CǐD**，或在本机访问 [127.0.0.1:13300](http://127.0.0.1:13300/) |
+| 查看密码、启停和恢复 | 双击 **CǐD 控制台**，或在客户端按 **Ctrl+Alt+Home** |
+| 退出全屏 | Windows 客户端按 **F11**，也可从 Selkies 左侧栏操作 |
+| 安装 Debian 软件 | 先了解并启用[容器内管理权限](docs/control.md#容器内管理权限)，再执行 `sudo apt update` 和 `sudo apt install 包名` |
+| 保存系统 | **控制台 → 系统与备份**，或在 Windows 项目目录运行 `.\cid.cmd system backup` |
+
+**更新前先保存应用中的工作。** 通过 CǐD 重建时会备份并试恢复，升级时会尝试迁移可重装的软件及配置。不要手动删除桌面容器或用 Compose 强制重建，这会绕过保存流程。[查看持久化范围和限制](docs/persistence-plan.md#保留范围和异常处理)。
+
+## 常用操作
+
+- **启动应用**　桌面左列依次为 Claude、Claude Code、Chrome 和 CǐD。双击 **CǐD** 可打开工作区终端、设置输入法、切换日夜主题和缩放。右列为 Home、Transfer、File System、Trash。自定义布局会保留。
+- **文件**　项目保存在 `/workspace`。在 Selkies 左侧栏选择文件上传或下载。桌面 **Transfer** 和文件管理器中的“文件交换”都指向 `/workspace/Transfer`。本机和公网看见相同的文件。交换目录会持久保存，传完敏感文件请自行移除。
+- **中文输入**　默认在 Windows 选词，确认后把整段文字交给当前输入框。遇到应用不兼容时，在画面设置中切换到兼容模式，或把 Windows 切到英文后使用桌面右上角的 Fcitx5 拼音。提交时请勿切换输入框。提示未确认时先检查上屏内容，避免重复提交。
+- **剪贴板**　选中后按 **Ctrl+C / Ctrl+V** 互传文字、截图和小文件，终端加 **Shift**。Windows 客户端可粘贴到资源管理器。浏览器导出文件请点击文件名保存。左侧栏可切换为仅手动。详见[使用与限制](docs/control.md#快捷剪贴板)。
+- **文字和流畅度**　默认 200% 缩放。希望显示更多内容时选 175%。Windows 左侧栏进入 **CǐD · 桌面管理 → 画质与输入**，浏览器按 **Ctrl+Alt+Shift+D** 打开同一面板。长期编辑代码可选“文字优先”。**F11** 切换本机全屏，**Ctrl+Alt+Home** 打开本机控制台。全屏下还可按 **Alt+空格** 打开控制台。避免同时叠加浏览器页面缩放和桌面缩放。
+- **密钥环**　可在本机控制台启用 Windows 托管。已有手动密钥环仍用原密码。请单独保管密钥环恢复密码。
+- **系统与备份**　通过 **Ctrl+Alt+Home → 系统与备份** 查看个人软件和配置、创建恢复点或回退。启用 sudo 后，可直接在终端安装软件。请使用 CǐD 控件或命令来重建和更新，以便先保存系统改动。直接删除 Docker 容器会丢失尚未备份的系统改动。
+- **应用更新**　进入本机控制台的“检查与更新”。先准备更新，保存工作后再应用。正常关机时桌面会先请浏览器关闭窗口，保留浏览器自己的配置锁保护。
+
+## Windows 命令行
+
+在安装目录打开 PowerShell。需要停止时先保存工作，再执行 `.\cid.cmd stop`。
+
+```powershell
+.\cid.cmd status
+.\cid.cmd doctor
+.\cid.cmd start
+.\cid.cmd open
+.\cid.cmd check
+```
+
+`check` 会实际访问外部站点。HTTP 可达不能证明 Claude 登录、订阅或模型调用成功。遇到问题请看[排查步骤](windows/README.md#遇到问题时)、[验收结果](docs/verification.md)和[架构说明](docs/architecture.md)。
+
+## 安全与许可
+
+- 默认以 `cid` 运行。启用免密 sudo 后，同一桌面中的应用也能成为容器 root。SSH 协同和剪贴板都会扩展数据边界，请按需使用。[风险与报告方式](SECURITY.md)
+- 不要上传 `.env`、`local/`、Docker 卷、个人镜像、二维码、恢复点或完整日志。贡献前请阅读[开发和发布指南](CONTRIBUTING.md)。
+- 项目参考 [GoldCage](https://github.com/jidouqie/goldcage)，使用 [Selkies](https://github.com/selkies-project/selkies) 呈现桌面。代码按 [PolyForm Noncommercial 1.0.0](LICENSE) 授权，仅限许可允许的非商业用途。第三方组件保留各自许可。详见[来源、素材与声明](REFERENCES.md)。
