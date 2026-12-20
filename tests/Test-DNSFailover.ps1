@@ -7,38 +7,35 @@ Push-Location $root
 try{
     . ./windows/Tools.ps1
     Find-CidDocker
-    $script=@"
+    # Run the same policy generator as the installer. Send the private
+    # configuration only over stdin to /run (tmpfs), never argv or logs.
+    $original=Read-CidEndpoint ([IO.File]::ReadAllText("$root/local/secrets/node.json"))
+    $relay=Get-CidRelayProfile
+    $blocked=if($relay){$relay.Domain}else{'relay.cid.invalid'}
+    $backup=if($Alternate){'Quad9'}else{'Cloudflare'}
+    $script=@'
 set -eu
 umask 077
-test -f /run/secrets/node_config
-# Request an unsupported resource at the DoH endpoint. Auth, path and fallback
-# are tested through the actual tunnel. Optional Quad9 is confined to this lab.
-if [ "@BACKUP@" = quad9 ]; then
-  sed 's|"server":"1\.0\.0\.1"|"server":"9.9.9.9","tls":{"enabled":true,"server_name":"dns.quad9.net"}|' /run/secrets/node_config >/run/cid-input
-  grep -q '"server":"9.9.9.9"' /run/cid-input
-  grep -q '"server_name":"dns.quad9.net"' /run/cid-input
-else
-  cp /run/secrets/node_config /run/cid-input
-fi
-sed 's|"tag":"private-dns"|"tag":"private-dns","path":"/cid-non-dns-test"|' /run/cid-input > /run/cid-stage
-if [ "@COUNT@" = both ]; then
-  sed 's|"tag":"backup-dns"|"tag":"backup-dns","path":"/cid-non-dns-test"|' /run/cid-stage >/run/cid-bad
-else
-  cp /run/cid-stage /run/cid-bad
-fi
-grep -q '"path":"/cid-non-dns-test"' /run/cid-bad
 sed 's|/run/secrets/node_config|/run/cid-bad|g' /usr/local/bin/start >/run/fault
-exec /bin/sh /run/fault
-"@
+for i in $(seq 1 30); do
+  if test -f /run/ready; then exec /bin/sh /run/fault; fi
+  sleep 1
+done
+exit 2
+'@
     foreach($mode in 'first','both'){
         $id=[Guid]::NewGuid().ToString('N').Substring(0,10)
         $net="cid-dns-g-$id"
         $probe="cid-dns-c-$id"
         try{
-            $backup=if($Alternate){'quad9'}else{'installed'}
-            $script2=$script.Replace('@COUNT@',$mode).Replace('@BACKUP@',$backup)
-            docker compose -f compose.yaml run --no-deps --detach --name $net --label "cid.test=$id" --entrypoint /bin/sh net -ec $script2|Out-Null
+            $cfg=New-CidNodeProfile $original $backup $blocked
+            $cfg.dns.servers[0].path='/cid-non-dns-test'
+            if($mode -eq 'both'){$cfg.dns.servers[1].path='/cid-non-dns-test'}
+            $json=$cfg|ConvertTo-Json -Depth 25 -Compress
+            docker compose -f compose.yaml run --no-deps --detach --name $net --label "cid.test=$id" --entrypoint /bin/sh net -ec $script|Out-Null
             if($LASTEXITCODE){throw 'Unable to run DNS gateway'}
+            $json|docker exec -i $net sh -ec 'umask 077; cat >/run/cid-bad; touch /run/ready'
+            if($LASTEXITCODE){throw 'Unable to prepare isolated DNS profile'}
             for($i=0;$i -lt 12;$i++){
                 docker exec $net test -e /sys/class/net/tun0 2>$null
                 if(!$LASTEXITCODE){break}

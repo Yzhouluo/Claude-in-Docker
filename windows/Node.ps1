@@ -73,6 +73,40 @@ function Resolve-CidPin([string]$Domain){
     }catch{throw '请手动填写可信的节点 IPv4，已停止自动解析。'}
     finally{$client.Dispose()}
 }
+
+function New-CidNodeProfile($Original,[ValidateSet('Cloudflare','Quad9')][string]$BackupDNS,[string]$Blocked){
+    $backup=if($BackupDNS -eq 'Quad9'){
+        @{type='https';tag='backup-dns';server='9.9.9.9';tls=@{enabled=$true;server_name='dns.quad9.net'};detour='dedicated'}
+    }else{@{type='https';tag='backup-dns';server='1.0.0.1';detour='dedicated'}}
+    # Quad9 may take more than three seconds for the first TLS + HTTP/2 request.
+    $budget=if($BackupDNS -eq 'Quad9'){'8s'}else{'5s'}
+    $retry=if($BackupDNS -eq 'Quad9'){'5s'}else{'3s'}
+    # Copy the dial parameters only, never other proxies, listeners or routes.
+    $node=[ordered]@{type='vless';tag='dedicated';server='__CID_NODE_V4__';server_port=[int]$original.server_port;uuid=$original.uuid;flow=$original.flow;tls=$original.tls;routing_mark=1933}
+    if($original.packet_encoding){$node.packet_encoding=$original.packet_encoding}
+    $cfg=[ordered]@{
+     log=@{level='error';timestamp=$true}
+     dns=@{
+       servers=@(@{type='https';tag='private-dns';server='1.1.1.1';detour='dedicated'},$backup)
+       final='private-dns';strategy='ipv4_only';cache_capacity=4096;timeout=$budget;optimistic=@{enabled=$true;timeout='5m'}
+       rules=@(
+         @{domain_suffix=@('localhost','internal','local','localdomain','lan','home.arpa','invalid','onion','test','in-addr.arpa','ip6.arpa',$blocked);domain_regex=@('^[^.]+[.]?$');action='predefined';rcode='NXDOMAIN'},
+         @{query_type=@('AAAA');action='predefined';rcode='NOERROR'},
+         @{action='evaluate';server='private-dns';remove_client_subnet=$true;timeout='3s'},
+         @{match_response=$true;ip_is_private=$true;action='reject';no_drop=$true},
+         @{match_response=$true;response_rcode='NOERROR';action='respond'},
+         @{match_response=$true;response_rcode='NXDOMAIN';action='respond'},
+         @{action='evaluate';server='backup-dns';remove_client_subnet=$true;timeout=$retry},
+         @{match_response=$true;ip_is_private=$true;action='reject';no_drop=$true},
+         @{action='respond'}
+       )
+     }
+     inbounds=@(@{type='tun';tag='apps';interface_name='tun0';address=@('172.29.254.1/30');auto_route=$true;strict_route=$true;stack='gvisor';route_exclude_address=@('127.0.0.0/8','172.16.0.0/12','192.168.65.0/24','__CID_NODE_V4__/32')})
+     outbounds=@($node)
+     route=@{auto_detect_interface=$true;rules=@(@{port=53;action='hijack-dns'},@{port=853;action='reject'},@{action='sniff';timeout='500ms'},@{domain=@($blocked);action='reject'},@{protocol='dns';action='hijack-dns'},@{ip_is_private=$true;action='reject'});final='dedicated'}
+    }
+    return $cfg
+}
 function Test-CidNodeConfig([string]$Tag,[string]$Config,[string]$IP){
     if($Tag -cnotmatch '^(local|setup-[a-f0-9]{12})$' -or !(Test-CidIPv4 $IP) -or !$Config.Contains('__CID_NODE_V4__')){
         throw 'Invalid local node validation input'
