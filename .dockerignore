@@ -1,0 +1,12 @@
+**
+!desktop/
+!desktop/**
+!net/
+!net/**
+**/.env*
+**/secrets/**
+local/**
+**/*.pem
+**/*.key
+**/*.log
+**/.ssh/**

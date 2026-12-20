@@ -1,0 +1,5 @@
+services:
+  desktop:
+    secrets: [relay_verify]
+    environment:
+      CID_RELAY_SAFE: "1"

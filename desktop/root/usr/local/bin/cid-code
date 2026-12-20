@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd /workspace
+if [ -r /run/secrets/worker_key ] && [ -r /tmp/cid-runtime/worker_key ] && [ -d /workspace/code ]; then
+    cd /workspace/code
+    set -- --append-system-prompt 'You are in a Linux desktop. Run tasks locally by default. Only use hostrun when the user explicitly asks for execution on their Windows host. /workspace/code maps to the Windows project folder. Run hostrun --check before such a task and consult hostrun --help. Never transfer credentials.' "$@"
+fi
+exec xfce4-terminal --initial-title="Claude Code" --working-directory="$PWD" --execute /usr/local/bin/claude "$@"

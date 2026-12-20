@@ -1,0 +1,264 @@
+#!/usr/bin/python3
+"""Native, single-instance launcher for the Linux desktop. No host bridge."""
+import gi, os, subprocess, sys
+from pathlib import Path
+gi.require_version("Gtk","3.0")
+from gi.repository import Gtk,Gio,Gdk,GLib,Pango
+
+APPS=(
+    ("Claude","claude-desktop",["/usr/local/bin/claude-desktop"],"打开 Claude 桌面应用"),
+    ("Claude Code","cid-code",["/usr/local/bin/cid-code"],"在 /workspace 中运行 Claude Code"),
+    ("Chrome","google-chrome",["/usr/bin/google-chrome-stable","--no-first-run","--no-default-browser-check"],"打开 Google Chrome"),
+    ("文件交换","folder-download",["/usr/local/bin/cid-transfer"],"打开 /workspace/Transfer"),
+    ("工作区终端","org.xfce.terminal",["/usr/bin/xfce4-terminal","--working-directory=/workspace"],"在 /workspace 中打开终端"),
+    ("输入法","preferences-desktop-keyboard",["/usr/bin/fcitx5-configtool"],"配置 Fcitx5 和中文拼音"),
+)
+
+def pref(c,p):
+    r=subprocess.run(["/usr/bin/xfconf-query","-c",c,"-p",p],capture_output=True,text=True,timeout=4)
+    return r.stdout.strip()
+class Menu(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.claudeindocker.Quick",flags=Gio.ApplicationFlags.FLAGS_NONE)
+        self.busy=False
+        self.test=sys.argv[1:]==["--check"] and Path("/tmp/cid-synthetic-only").is_file()
+        self.icons=[]
+        self.settings={}
+        self.labels=[]
+    def do_activate(self):
+        if self.get_active_window():
+            self.get_active_window().present()
+            return
+        win=self.win=Gtk.ApplicationWindow(application=self,title="CǐD · 快捷操作")
+        win.set_icon_name("cid")
+        win.set_name("cid-quick")
+        win.connect("key-press-event",self.key)
+        screen=win.get_screen()
+        self.pending=0
+        self.adjust_size()
+        self.provider=Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(screen,self.provider,Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        s=self.px
+        scroll=Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
+        win.add(scroll)
+        box=self.box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=s(12))
+        box.set_border_width(s(16))
+        scroll.add(box)
+        grid=self.grid=Gtk.Grid(column_spacing=s(9),row_spacing=s(9),column_homogeneous=True,row_homogeneous=True)
+        box.pack_start(grid,False,False,0)
+        for i,(label,name,cmd,tip) in enumerate(APPS):
+            button=self.button("tile")
+            button.set_tooltip_text(tip)
+            v=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=s(5))
+            v.set_halign(Gtk.Align.CENTER)
+            v.set_valign(Gtk.Align.CENTER)
+            image=Gtk.Image.new_from_icon_name(name,Gtk.IconSize.DIALOG)
+            image.set_pixel_size(s(35))
+            self.icons.append((name,image))
+            v.pack_start(image,False,False,0)
+            text=Gtk.Label(label=label)
+            self.labels.append(text)
+            v.pack_start(text,False,False,0)
+            button.add(v)
+            button.connect("clicked",self.launch,cmd)
+            grid.attach(button,i%3,i//3,1,1)
+        row=self.row=Gtk.Grid(column_spacing=s(10),column_homogeneous=True)
+        box.pack_start(row,False,False,0)
+        for col,(heading,choices) in enumerate((
+             ("外观",(("浅色","light"),("深色","dark"))),
+             ("界面缩放",(("175%","standard"),("200%","larger"))))):
+            group=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=s(5))
+            label=Gtk.Label(label=heading,xalign=0)
+            label.get_style_context().add_class("caption")
+            group.pack_start(label,False,False,0)
+            pills=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=s(2),homogeneous=True)
+            pills.get_style_context().add_class("choices")
+            for name,cmd in choices:
+                button=self.button("mode",name)
+                button.connect("clicked",self.setting,cmd)
+                self.settings[cmd]=button
+                pills.pack_start(button,True,True,0)
+            group.pack_start(pills,False,False,0)
+            row.attach(group,col,0,1,1)
+        self.info=Gtk.Label(xalign=0)
+        self.info.set_text("侧栏传送的文件保存在 /workspace/Transfer")
+        self.info.get_style_context().add_class("notice")
+        self.info.set_line_wrap(True)
+        self.info.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.info.set_max_width_chars(44)
+        box.pack_start(self.info,False,False,0)
+        footer=self.footer=Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL,spacing=s(4))
+        for label,option in (("原生壁纸","stock"),("恢复原外观","restore")):
+            button=self.button("linkbtn",label)
+            button.connect("clicked",self.setting,option)
+            footer.pack_start(button,False,False,0)
+        tools=self.button("linkbtn","开发工具")
+        tools.connect("clicked",self.tools_menu)
+        footer.pack_start(tools,False,False,0)
+        more=self.button("linkbtn","Xfce 设置")
+        more.connect("clicked",self.launch,["/usr/bin/xfce4-settings-manager"])
+        footer.pack_end(more,False,False,0)
+        box.pack_start(footer,False,False,0)
+        self.refresh()
+        box.show_all()
+        scroll.show_all()
+        width,height=self.window_size()
+        win.set_default_size(width,height)
+        # Centre the outer frame, including the Xfwm title and lower border.
+        win.move(*self.center(width,height))
+        win.show_all()
+        self.listeners=[
+            (screen,screen.connect("size-changed",self.schedule_fit)),
+            (screen,screen.connect("notify::resolution",self.schedule_fit)),
+        ]
+        win.connect("destroy",self.dispose)
+        if self.test:GLib.timeout_add(850,self.report)
+    def center(self,width,height):
+        area=self.work
+        left=(area.width-width-10)//2
+        if area.width-width>420:left=max(left,round(178*self.scale))
+        return (area.x+max(0,left),area.y+max(0,(area.height-height-61)//2))
+    def adjust_size(self):
+        display=self.win.get_display()
+        monitor=display.get_primary_monitor() or display.get_monitor(0)
+        self.work=monitor.get_workarea()
+        dpi=self.win.get_screen().get_resolution()
+        self.scale=max(1,min(2.5,(dpi if dpi>=75 else 96)/96))
+        # Shrink whitespace first. Preserve the user's font DPI and hit targets.
+        self.spacing_scale=min(self.scale,max(1,(self.work.height-254)/290))
+    def window_size(self):
+        width=max(round(380*self.scale),self.px(426),self.box.get_preferred_width().minimum_width+4)
+        height=self.box.get_preferred_height_for_width(width).natural_height+6
+        return (max(320,min(self.work.width-46,width)),max(270,min(self.work.height-106,height)))
+    def dispose(self,*args):
+        for obj,listener in self.listeners:obj.disconnect(listener)
+        if self.pending:GLib.source_remove(self.pending)
+    def schedule_fit(self,*args):
+        if self.pending:GLib.source_remove(self.pending)
+        self.pending=GLib.timeout_add(180,self.refit)
+    def refit(self):
+        self.pending=0
+        old=self.work
+        self.adjust_size()
+        s=self.px
+        self.box.set_border_width(s(16))
+        self.box.set_spacing(s(12))
+        self.grid.set_column_spacing(s(9))
+        self.grid.set_row_spacing(s(9))
+        for _,image in self.icons:
+            image.set_pixel_size(s(35))
+            image.get_parent().set_spacing(s(5))
+        self.row.set_column_spacing(s(10))
+        for group in self.row.get_children():group.set_spacing(s(5))
+        self.footer.set_spacing(s(4))
+        self.refresh()
+        # GTK recomputes preferred sizes once the new CSS has settled.
+        self.pending=GLib.timeout_add(55,self.place,old)
+        return False
+    def place(self,old):
+        self.pending=0
+        if not self.win.is_maximized():
+            width,height=self.window_size()
+            a,b=self.win.get_size()
+            x,y=self.win.get_position()
+            area=self.work
+            x=max(area.x,min(x+(a-width)//2,area.x+area.width-width-10))
+            y=max(area.y,min(y+(b-height)//2,area.y+area.height-height-66))
+            if old.width!=area.width or abs(old.height-area.height)>16:
+                x,y=self.center(width,height)
+            self.win.resize(width,height)
+            self.win.move(x,y)
+        return False
+    def px(self,n):
+        return max(1,round(n*self.spacing_scale))
+    def button(self,kind,text=None):
+        b=Gtk.Button()
+        if text:b.set_label(text)
+        b.get_style_context().add_class(kind)
+        b.set_focus_on_click(False)
+        return b
+    def style(self):
+        self.dark="dark" in pref("xsettings","/Net/ThemeName").lower()
+        path=Path("/usr/share/cid/theme/quick.css")
+        values=dict(zip(("surface","card","line","text","hint","hover","blue","selected","group"),
+            ("#262d37","#323c49","#455160","#f2f6fe","#c2cdda","#3e4e63","#9acaff","#255687","#192330")
+            if self.dark else
+            ("#f7f9fc","#ffffff","#dce4ee","#17263b","#54667b","#eaf3ff","#165ca4","#ffffff","#e6ecf4")))
+        css=path.read_text()
+        for k,v in values.items():css=css.replace("$"+k,v)
+        import re
+        css=re.sub(r"([0-9]+)dp",lambda m:f"{self.px(int(m[1]))}px",css)
+        self.provider.load_from_data(css.encode())
+    def refresh(self):
+        self.style()
+        active={"dark" if self.dark else "light","standard" if pref("xsettings","/Xft/DPI")=="168" else "larger"}
+        for opt,b in self.settings.items():
+            c=b.get_style_context()
+            if opt in active:c.add_class("chosen")
+            else:c.remove_class("chosen")
+    def key(self,w,event):
+        if event.keyval==Gdk.KEY_Escape:
+            w.destroy()
+            return True
+        return False
+    def report(self):
+        h=self.win.get_size()
+        n=self.box.get_preferred_height()
+        print("GTK3 menu",h.width,h.height,"content",n.natural_height,"launchers",len(APPS),flush=True)
+        self.passed=all(os.access(cmd[0],os.X_OK) for _,_,cmd,_ in APPS)
+        missing=[]
+        theme=Gtk.IconTheme.get_default()
+        for i,size in [(name,image.get_pixel_size()) for name,image in self.icons]+[("cid",48)]:
+            try:
+                item=theme.lookup_icon(i,size,Gtk.IconLookupFlags.FORCE_SIZE)
+                icon=item.load_icon()
+                if not icon or icon.get_width()!=size or icon.get_height()!=size:missing.append(i)
+            except (GLib.Error,AttributeError):missing.append(i)
+        clipped=[l.get_text() for l in self.labels if l.get_layout().is_ellipsized() or l.get_allocated_width()+1<l.get_layout().get_pixel_size().width]
+        print("Missing icons",missing,"clipped",clipped,"available width",h.width,"required",self.box.get_preferred_width().minimum_width,flush=True)
+        self.passed=(self.passed and not missing and not clipped and h.width>=self.box.get_preferred_width().minimum_width
+                     and (self.work.height<640 or h.height>=n.natural_height))
+        self.win.destroy()
+        return False
+    def tools_menu(self,widget):
+        menu=self.tools=Gtk.Menu()
+        entries=[
+            ("Claude Code 连接 Chrome…",["/usr/local/bin/cid-code","--chrome"]),
+            ("Claude 网页",["/usr/bin/google-chrome-stable","https://claude.ai/"]),
+            ("Claude Duet",["/usr/bin/google-chrome-stable","--app=https://claude.ai/duet"]),
+            ("版本与环境自检",["/usr/bin/xfce4-terminal","--hold","--initial-title=CǐD","--execute","/usr/local/bin/cid-check"]),
+        ]
+        if Path("/run/secrets/worker_key").is_file():
+            entries.append(("检查 Windows 协同",["/usr/bin/xfce4-terminal","--hold","--execute","/usr/local/bin/hostrun","--check"]))
+        for label,args in entries:
+            item=Gtk.MenuItem(label=label)
+            item.connect("activate",self.launch,args)
+            menu.append(item)
+        menu.show_all()
+        menu.popup_at_widget(widget,Gdk.Gravity.NORTH_WEST,Gdk.Gravity.SOUTH_WEST,None)
+    def launch(self,widget,args):
+        try:
+            subprocess.Popen(args,cwd="/workspace",start_new_session=True,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            self.win.destroy()
+        except OSError:self.info.set_text("应用启动失败，请检查安装状态。")
+    def setting(self,widget,option):
+        if self.busy:return
+        self.busy=True
+        self.info.set_text("正在应用设置…")
+        self.proc=subprocess.Popen(["/usr/local/bin/cid-display",option])
+        GLib.timeout_add(160,self.updated)
+    def updated(self):
+        if self.proc.poll() is None:return True
+        self.busy=False
+        if self.win.get_window() is None:return False
+        self.refresh()
+        self.schedule_fit()
+        self.info.set_text("已应用。部分程序重新打开后生效。" if not self.proc.returncode else "设置未应用，请重试。")
+        return False
+
+if __name__=="__main__":
+    app=Menu()
+    result=app.run([sys.argv[0]])
+    if app.test and not getattr(app,'passed',False):result=1
+    raise SystemExit(result)

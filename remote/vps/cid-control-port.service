@@ -1,0 +1,16 @@
+[Unit]
+Description=CID allow TCP 17444 while active
+Requires=cid-frp.service
+After=@@CID_FIREWALL@@ cid-frp.service
+PartOf=@@CID_FIREWALL@@ cid-frp.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft add element inet @@CID_TABLE@@ @@CID_SET@@ { 17444 }
+ExecStop=-/usr/sbin/nft delete element inet @@CID_TABLE@@ @@CID_SET@@ { 17444 }
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

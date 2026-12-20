@@ -1,0 +1,28 @@
+#!/bin/sh
+set -eu
+umask 077
+nft -f /etc/cid/filter.nft
+fail() { echo "Gateway refused startup: $1" >&2; exit 1; }
+test -c /dev/net/tun || fail tun
+# Only a previously approved public address. No local/Docker DNS bootstrap.
+ip4=$(sed -n '1p' /run/secrets/node_endpoint | tr -d '\r')
+port=$(sed -n '2p' /run/secrets/node_endpoint | tr -d '\r')
+case "$ip4" in ''|*[!0-9.]*|0.*|127.*|10.*|192.168.*|169.254.*|172.1[6-9].*|172.2[0-9].*|172.3[0-1].*) fail bootstrap ;; esac
+case "$port" in ''|*[!0-9]*) fail port ;; esac
+[ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail port
+[ "$ip4" != "${CID_RELAY_ADDRESS:-}" ] || fail relay-conflict
+ip route get "$ip4" | grep -q 'dev eth0' || fail route
+if [ -n "${CID_RELAY_ADDRESS:-}" ]; then
+  case "$CID_RELAY_ADDRESS" in *[!0-9.]*) fail relay ;; esac
+  nft add element inet cid relay "{ $CID_RELAY_ADDRESS }"
+fi
+if [ "${CID_HOSTRUN:-0}" = 1 ]; then
+  worker=$(awk '$2 == "host.docker.internal" && $1 ~ /^[0-9]+\./ {print $1;exit}' /etc/hosts)
+  case "$worker" in 192.168.65.*) ;; *) fail worker ;; esac
+  nft add element inet cid worker "{ $worker . 22 }"
+fi
+sed "s/__CID_NODE_V4__/$ip4/g" /run/secrets/node_config > /run/cid.json
+sing-box check -c /run/cid.json >/dev/null 2>&1 || fail config
+nft add element inet cid upstream "{ $ip4 . $port }"
+echo 'CID gateway: filter installed; starting TUN'
+exec sing-box run -c /run/cid.json

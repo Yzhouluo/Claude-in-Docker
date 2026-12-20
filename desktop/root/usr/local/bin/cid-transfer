@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+test ! -L /workspace/Transfer
+mkdir -p /workspace/Transfer
+exec thunar /workspace/Transfer

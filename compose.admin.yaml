@@ -1,0 +1,7 @@
+# Explicit local opt-in. Never combined with Windows worker mounts.
+services:
+  desktop:
+    security_opt: !override ["seccomp=./desktop/seccomp/chromium.json"]
+    cap_add: [AUDIT_WRITE, CHOWN, DAC_OVERRIDE, FOWNER, FSETID, SETGID, SETUID, KILL, SYS_CHROOT]
+    environment:
+      CID_SUDO: "1"

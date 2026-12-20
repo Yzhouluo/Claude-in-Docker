@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Name=Chrome
+Comment=Browse the web with Google Chrome
+Exec=/usr/bin/google-chrome-stable --no-first-run --no-default-browser-check %U
+Icon=google-chrome
+Terminal=false
+Type=Application
+StartupWMClass=google-chrome
+Categories=Network;WebBrowser;

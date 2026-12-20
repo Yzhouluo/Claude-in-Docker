@@ -1,0 +1,119 @@
+name: claude-in-docker
+services:
+  net:
+    hostname: "${CID_HOSTNAME:-cid}"
+    image: claude-in-docker/net:local
+    build: ./net
+    pull_policy: never
+    read_only: true
+    mem_limit: 1g
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    devices: ["/dev/net/tun:/dev/net/tun"]
+    tmpfs: ["/run:rw,noexec,nosuid,nodev,size=16m"]
+    ports: ["127.0.0.1:13300:3000/tcp"]
+    networks: [egress]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      CID_RELAY_ADDRESS: "${CID_RELAY_ADDRESS:-}"
+      CID_HOSTRUN: "0"
+    secrets: [node_config, node_endpoint]
+    volumes:
+      - ./net/resolv.conf:/etc/resolv.conf:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/egress-ready"]
+      interval: 45s
+      timeout: 12s
+      retries: 3
+      start_period: 30s
+      start_interval: 4s
+    restart: unless-stopped
+  desktop:
+    image: claude-in-docker/desktop:local
+    build:
+      context: ./desktop
+      args:
+        DEBIAN_MIRROR: "${CID_MIRROR:-https://deb.debian.org}"
+    pull_policy: never
+    network_mode: service:net
+    depends_on:
+      net: { condition: service_healthy, restart: true }
+    init: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true", "seccomp=./desktop/seccomp/chromium.json"]
+    shm_size: 2gb
+    mem_limit: 8g
+    secrets: [local_verify]
+    environment:
+      CID_SAME_DRIVE: "${CID_SAME_DRIVE:-0}"
+      HOME: /home/${CID_LINUX_USER:-cid}
+      USER: "${CID_LINUX_USER:-cid}"
+      LOGNAME: "${CID_LINUX_USER:-cid}"
+      LANG: "${CID_LANG:-en_US.UTF-8}"
+      TZ: "${CID_TZ:-Etc/UTC}"
+      SELKIES_MODE: websockets
+      SELKIES_ENABLE_BASIC_AUTH: "false" # authenticated proxy over unexposed Unix socket
+      SELKIES_USE_CPU: "true"
+      SELKIES_MICROPHONE_ENABLED: "false|locked"
+      SELKIES_PELORUS: "false|locked"
+      SELKIES_SCALING_DPI: "${CID_DPI:-192}"
+      SELKIES_CURSOR_SIZE: "24"
+      SELKIES_ENABLE_SHARING: "false|locked"
+      SELKIES_COMMAND_ENABLED: "false|locked"
+      SELKIES_FILE_TRANSFERS: "upload,download"
+      SELKIES_FILE_MANAGER_PATH: /workspace/Transfer
+      SELKIES_FILE_TRANSFER_LIMIT_MBPS: "0"
+      SELKIES_ENABLE_CLIPBOARD: "true"
+      SELKIES_CLIPBOARD_SEAMLESS: "false|locked"
+      SELKIES_ENABLE_BINARY_CLIPBOARD: "false|locked"
+      SELKIES_GAMEPAD_ENABLED: "false|locked"
+      SELKIES_WEBCAM_ENABLED: "false|locked"
+      SELKIES_PRINTING_ENABLED: "false|locked"
+      SELKIES_USE_CSS_SCALING: "false"
+      SELKIES_CONGESTION_CONTROL: "true"
+      SELKIES_USE_BROWSER_CURSORS: "true"
+      SELKIES_ENCODER: "h264enc,jpeg"
+      SELKIES_RATE_CONTROL_MODE: "crf,cbr"
+      SELKIES_UI_TITLE: "CǐD · Claude-in-Docker"
+      SELKIES_UI_SHOW_LOGO: "false"
+      SELKIES_UI_SIDEBAR_SHOW_FILES: "true"
+      SELKIES_UI_SIDEBAR_SHOW_SHARING: "false"
+      SELKIES_UI_SIDEBAR_SHOW_GAMEPADS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_WEBCAM: "false"
+      SELKIES_UI_SIDEBAR_SHOW_APPS: "false"
+      SELKIES_UI_SIDEBAR_SHOW_CLIPBOARD: "true"
+      SELKIES_VIDEO_FULLCOLOR: "true"
+      SELKIES_CPU_ENCODE_THREADING: "true"
+      SELKIES_VIDEO_CRF: "14,10-32"
+      SELKIES_VIDEO_PAINTOVER_CRF: "12,5-40"
+      SELKIES_VIDEO_BITRATE: "60000,1000-200000"
+      SELKIES_FRAMERATE: "90,15-120"
+    volumes:
+      - home:/home/${CID_LINUX_USER:-cid}
+      - workspace:/workspace
+      - ./local/secrets/machine-id:/etc/machine-id:ro
+      - ./net/resolv.conf:/etc/resolv.conf:ro
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/cid-web-ready"]
+      interval: 30s
+      timeout: 8s
+      retries: 3
+      start_period: 40s
+      start_interval: 5s
+    restart: unless-stopped
+networks:
+  egress:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.245.0/28
+volumes:
+  home: {external: true, name: "${CID_HOME_VOL:-cid_home_v1}"}
+  workspace: {external: true, name: "${CID_WORK_VOL:-cid_workspace_v1}"}
+secrets:
+  node_config: {file: ./local/secrets/node.json}
+  node_endpoint: {file: ./local/secrets/node.pin}
+  local_verify: {file: ./local/secrets/local.sha256}
+  relay_verify: {file: ./local/secrets/backend.sha256}

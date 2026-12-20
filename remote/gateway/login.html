@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CǐD · Claude-in-Docker</title>
+<link rel="icon" type="image/png" href="/cid-icon.png">
+<style>
+:root{font:16px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:#1e2d39;background:#f3f6fa;color-scheme:light}
+body{display:grid;min-height:100svh;place-items:center;margin:0;padding:0 20px}main{width:min(340px,calc(100% - 60px));background:white;padding:32px;border-radius:18px;border:1px solid #dce2e6;box-shadow:0 10px 50px #182c3a0a}
+img{display:block;width:72px;height:72px;object-fit:contain}h1{font-size:1.42rem;margin:.6rem 0 .2rem}p{margin:0 0 1.4em;color:#567}label{display:block;margin-top:15px;font-size:.9em}
+input,button{display:block;width:100%;box-sizing:border-box;padding:12px;border:1px solid #b9c7d0;border-radius:8px;font:inherit;margin-top:6px}
+button{cursor:pointer;color:white;background:#1266c0;border:0;margin-top:22px;font-weight:600}button:hover{background:#0b4f9d}input:focus-visible,button:focus-visible{outline:3px solid #267be866}
+[hidden]{display:none!important}#err{color:#a33221;font-size:.92em;margin:12px 0 0;overflow-wrap:anywhere}#err:empty{display:none}
+</style></head>
+<body><main><img src="/cid-icon.png" alt="CǐD" width="72" height="72">
+<h1>Claude-in-Docker <span style="color:#176fc4;font-size:.72em">CǐD</span></h1><p id="where">本机桌面</p>
+<form id="login"><input name="username" value="cid" autocomplete="username" hidden>
+<label>桌面密码<input id="pw" type="password" name="password" autocomplete="current-password" required autofocus maxlength="128"></label>
+<label id="factor" hidden>动态验证码或一次性恢复码<input id="code" name="otp" autocomplete="one-time-code" maxlength="64" spellcheck="false"></label>
+<button id="submitter">进入桌面</button><div role="alert" id="err"></div></form>
+</main><script>
+const remote={{REMOTE}}, form=document.getElementById("login"),err=document.getElementById("err"),btn=document.getElementById("submitter");
+if(remote){document.getElementById("where").textContent="远程桌面 · 双重验证";document.getElementById("factor").hidden=false;document.getElementById("code").required=true;}
+async function submit(data){
+ btn.disabled=true;err.textContent="";
+ try{
+  const r=await fetch("/cid/auth",{method:"POST",body:data});
+  if(r.ok){sessionStorage.setItem("cid.bind",(await r.json()).bind);location.replace("/");return}
+  if(r.status===409){err.textContent="已有会话。请再次验证并确认接管，原窗口将断开。";btn.textContent="确认接管";form.dataset.replace="yes";if(remote)document.getElementById("code").value="";return;}
+  err.textContent=r.status===429?"尝试过多，请稍等一分钟。":"验证失败，请检查凭据。";
+ }catch{err.textContent="无法连接到桌面。"}finally{btn.disabled=false}
+}
+form.addEventListener("submit",e=>{e.preventDefault();const data=new URLSearchParams(new FormData(form));if(form.dataset.replace)data.set("replace","yes");submit(data)});
+if(!remote && location.hash.startsWith("#ticket=")){const data=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);submit(data);}
+</script></body></html>

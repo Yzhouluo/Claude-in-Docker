@@ -1,0 +1,59 @@
+#!/usr/bin/python3 -I
+"""Keep a new Claude main window within the available Xfce work area."""
+import os, re, subprocess as sp, sys, time
+
+APP="/usr/bin/claude-desktop"
+CLASS="com.anthropic.claude.com.anthropic.Claude"
+def query(*cmd):
+    return sp.check_output(cmd,text=True,errors="replace",timeout=2,stderr=sp.DEVNULL)
+def area():
+    for line in query("/usr/bin/wmctrl","-d").splitlines():
+        m=re.search(r"^\d+\s+\*.*WA:\s+(\d+),(\d+)\s+(\d+)x(\d+)",line)
+        if m:return tuple(map(int,m.groups()))
+    return None
+def fit(pid):
+    # Never act on an existing session, another application or a modal prompt.
+    for attempt in range(60):
+        time.sleep(.2)
+        if os.getppid()!=pid:return
+        for line in query("/usr/bin/wmctrl","-lpxG").splitlines():
+            fields=line.split(maxsplit=8)
+            if len(fields)<8 or fields[2]!=str(pid) or fields[7]!=CLASS:continue
+            window=fields[0]
+            if not re.fullmatch(r"0x[0-9a-f]+",window):continue
+            x,y,w,h=map(int,fields[3:7])
+            if w<500 or h<360:continue
+            props=query("/usr/bin/xprop","-id",window,"_NET_WM_WINDOW_TYPE","_NET_WM_STATE")
+            if "_NET_WM_WINDOW_TYPE_NORMAL" not in props:continue
+            if any(x in props for x in ("_FULLSCREEN","_HIDDEN","_MAXIMIZED","_MODAL")):return
+            box=area()
+            if not box:return
+            left,top,width,height=box
+            if w>width or h>height:
+                sp.run(["/usr/bin/wmctrl","-i","-r",window,"-b","add,maximized_vert,maximized_horz"],timeout=2)
+            elif x<left or y<top or x+w>left+width or y+h>top+height:
+                x=max(left,min(x,left+width-w))
+                y=max(top,min(y,top+height-h))
+                sp.run(["/usr/bin/wmctrl","-i","-r",window,"-e",f"0,{x},{y},-1,-1"],timeout=2)
+            return
+def main():
+    args=[APP,"--force-webrtc-ip-handling-policy=disable_non_proxied_udp"]
+    cli=sys.argv[1:]
+    if os.environ.get("DISPLAY") and not any(v in cli for v in ("--version","-v","--help")):
+        try:
+            box=area()
+            if box and not any(s.startswith("--force-device-scale-factor") for s in cli):
+                # Electron's minimum client area is about 632x442 logical px.
+                # Cap only this application on short displays, in 1/8 steps.
+                maximum=max(1,int(min(box[2]/648,box[3]/456)*8)/8)
+                dpi=re.search(r"^Xft\.dpi:\s*(\d+)",query("/usr/bin/xrdb","-query"),re.M)
+                if dpi and maximum<int(dpi[1])/96:
+                    args.append(f"--force-device-scale-factor={maximum:g}")
+            pid=os.getpid()
+            if box and os.fork()==0:
+                try:fit(pid)
+                finally:os._exit(0)
+        except (OSError,ValueError,sp.SubprocessError):
+            pass # a window-manager probe must not prevent application launch
+    os.execv(APP,args+cli)
+if __name__=="__main__":main()

@@ -1,0 +1,11 @@
+# Read only during rollback to the pre-verifier desktop.
+services:
+  desktop:
+    secrets: !override [desktop_password, relay_backend]
+    volumes: !override
+      - home:/home/${CID_LINUX_USER:-cid}
+      - workspace:/workspace
+      - ./net/resolv.conf:/etc/resolv.conf:ro
+secrets:
+  desktop_password: {file: ./local/secrets/desktop-password}
+  relay_backend: {file: ./local/secrets/relay-backend}

@@ -1,0 +1,16 @@
+[Unit]
+Description=CID allow TCP 14443 while active
+Requires=cid-https.socket cid-frp.service
+After=@@CID_FIREWALL@@ cid-https.socket
+PartOf=@@CID_FIREWALL@@ cid-https.socket
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft add element inet @@CID_TABLE@@ @@CID_SET@@ { 14443 }
+ExecStop=-/usr/sbin/nft delete element inet @@CID_TABLE@@ @@CID_SET@@ { 14443 }
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectHome=yes
+ProtectSystem=strict
+[Install]
+WantedBy=multi-user.target

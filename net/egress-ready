@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+test -e /sys/class/net/tun0
+nft list chain inet cid egress | grep -q 'policy drop'
+# A successful proxied HTTPS exchange is required. A stale interface alone
+# must not pass readiness. Do not print the trace or its source address.
+getent hosts example.org >/dev/null
+wget -q -T 8 -O /dev/null https://1.1.1.1/cdn-cgi/trace

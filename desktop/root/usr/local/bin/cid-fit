@@ -1,0 +1,99 @@
+#!/usr/bin/python3 -I
+"""Keep oversized native Xfce windows usable after a client resize.
+
+Read only X11 geometry, window types and IDs. Leave application contents,
+input, the user's saved geometry and non-Xfce windows alone.
+"""
+import os
+import re
+import select
+import subprocess as sp
+import time
+
+ALLOWED={"thunar","xfce4-terminal","xfce4-settings-manager","mousepad","xfce4-appearance-settings","xfce4-display-settings"}
+def output(*args):
+    return sp.check_output(args,stderr=sp.DEVNULL,text=True,errors="replace",timeout=2)
+def repair_strip(win,width,bottom):
+    # Xfce 4.20 can leave the three-pixel reveal strip at the previous
+    # resolution. Only reposition the stock, bottom-centred hidden dock.
+    geometry=output("/usr/bin/xdotool","getwindowgeometry","--shell",win)
+    rect={k:int(v) for k,v in re.findall(r"^(X|Y|WIDTH|HEIGHT)=(-?\d+)$",geometry,re.M)}
+    w=rect.get("WIDTH",0)
+    if rect.get("HEIGHT")!=3 or not 120<=w<width:return
+    x,y=(width-w)//2,bottom-3
+    if rect.get("Y")==y and abs(rect.get("X",x)-x)<=1:return
+    if output("/usr/bin/xdotool","getdisplaygeometry").strip()!=f"{width} {bottom}":return
+    def panel(key):
+        return output("/usr/bin/xfconf-query","-c","xfce4-panel","-p",key).strip()
+    if panel("/panels/panel-2/position")!="p=10;x=0;y=0":return
+    if panel("/panels/panel-2/autohide-behavior") not in ("1","2"):return
+    if len(re.findall(r"(?m)^\d+$",panel("/panels")))!=2:return
+    output("/usr/bin/wmctrl","-i","-r",win,"-e",f"0,{x},{y},-1,-1")
+
+def fit(win,width,height,bottom,check_app):
+    props=output("/usr/bin/xprop","-id",win,"-notype","WM_CLASS","_NET_WM_STATE",
+                 "_NET_WM_WINDOW_TYPE","_NET_FRAME_EXTENTS","WM_TRANSIENT_FOR")
+    match=re.search(r'^WM_CLASS = "[^"]*", "([^"]+)"$',props,re.M)
+    if not match:return
+    if match[1]=="Xfce4-panel" and "_NET_WM_WINDOW_TYPE = _NET_WM_WINDOW_TYPE_DOCK" in props:
+        repair_strip(win,width,bottom)
+        return
+    if not check_app or match[1].lower() not in ALLOWED:return
+    if "_NET_WM_WINDOW_TYPE = _NET_WM_WINDOW_TYPE_NORMAL" not in props:return
+    if any(s in props for s in ("_HIDDEN","_FULLSCREEN","_MAXIMIZED","_SHADED","_MODAL","_SKIP_TASKBAR","WM_TRANSIENT_FOR: window id")):return
+    frame=re.search(r"^_NET_FRAME_EXTENTS = (\d+), (\d+), (\d+), (\d+)$",props,re.M)
+    if not frame:return
+    left,right,top,bottom=map(int,frame.groups())
+    sizes=output("/usr/bin/xdotool","getwindowgeometry","--shell",win)
+    rect={k:int(v) for k,v in re.findall(r"^(WIDTH|HEIGHT)=(\d+)$",sizes,re.M)}
+    if not all(rect.get(k) for k in ("WIDTH","HEIGHT")):return
+    if rect["WIDTH"]+left+right<=width and rect["HEIGHT"]+top+bottom<=height:return
+    # Native maximise is reversible. No geometry writes, focus requests or keystrokes.
+    output("/usr/bin/wmctrl","-i","-r",win,"-b","add,maximized_vert,maximized_horz")
+
+def follow(stream):
+    area=None
+    panel_change=False
+    windows=set()
+    pending=set()
+    deadline=None
+    data=b""
+    while True:
+        if deadline is not None and time.monotonic()>=deadline:
+            deadline=None
+            try:
+                theme=output("/usr/bin/xfconf-query","-c","xfwm4","-p","/general/theme").strip()
+            except (OSError,sp.SubprocessError):theme=""
+            if theme in ("CǐD-Light","CǐD-Dark") and area:
+                for win in (windows if panel_change else pending & windows):
+                    try:fit(win,*area,win in pending)
+                    except (OSError,sp.SubprocessError):pass # already closed
+            pending.clear()
+            panel_change=False
+        ready,_,_=select.select([stream],[],[],max(0,deadline-time.monotonic()) if deadline else None)
+        if not ready:continue
+        chunk=os.read(stream.fileno(),16384)
+        if not chunk:return
+        data+=chunk
+        if len(data)>262144:return
+        while b"\n" in data:
+            line,data=data.split(b"\n",1)
+            if line.startswith(b"_NET_CLIENT_LIST:"):
+                active=set(re.findall(r"0x[0-9a-f]{1,8}",line.decode("ascii","ignore")))
+                pending.update(active-windows)
+                windows=active
+                pending.intersection_update(active)
+            elif line.startswith(b"_NET_WORKAREA ="):
+                values=list(map(int,re.findall(rb"\d+",line)))
+                if len(values)<4 or not 240<=values[2]<=32768 or not 180<=values[3]<=32768:continue
+                new=(values[2],values[3],values[1]+values[3])
+                if area!=new:panel_change=True
+                if not area or new[0]<area[0] or new[1]<area[1]:pending.update(windows)
+                area=new
+            if (pending or panel_change) and area:deadline=time.monotonic()+.30
+if __name__=="__main__":
+    if os.getuid()!=1000:raise SystemExit("Run in the unprivileged Xfce session")
+    with sp.Popen(["/usr/bin/xprop","-root","-notype","-spy","_NET_CLIENT_LIST","_NET_WORKAREA"],
+                  stdout=sp.PIPE,stderr=sp.DEVNULL,env=dict(os.environ,LC_ALL="C")) as observer:
+        try:follow(observer.stdout)
+        finally:observer.terminate()

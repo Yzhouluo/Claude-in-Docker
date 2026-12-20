@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Transfer
+Name[zh_CN]=文件交换
+Comment=Open Selkies file transfer directory
+Exec=/usr/local/bin/cid-transfer
+Icon=folder-download
+Terminal=false
+Type=Application
+Categories=Utility;

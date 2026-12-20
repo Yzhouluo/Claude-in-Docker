@@ -1,0 +1,36 @@
+[Unit]
+Description=CID private mutually authenticated FRP
+Wants=network-online.target
+After=network-online.target @@CID_FIREWALL@@
+[Service]
+User=cid-frp
+Group=cid-frp
+WorkingDirectory=/etc/cid-relay
+ExecStartPre=/opt/cid-relay/frps verify -c /etc/cid-relay/frps.toml
+ExecStart=/opt/cid-relay/frps -c /etc/cid-relay/frps.toml
+Restart=on-failure
+RestartSec=5
+MemoryMax=160M
+TasksMax=96
+LimitNOFILE=2048
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_UNIX AF_INET6
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

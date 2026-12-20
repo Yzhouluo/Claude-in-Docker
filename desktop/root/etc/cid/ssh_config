@@ -1,0 +1,21 @@
+Host cid-windows
+    HostName 192.168.65.254
+    User cid_hostrun
+    Port 22
+    HostKeyAlias cid-windows
+    UserKnownHostsFile /run/secrets/worker_hosts
+    GlobalKnownHostsFile /dev/null
+    StrictHostKeyChecking yes
+    UpdateHostKeys no
+    HostKeyAlgorithms ssh-ed25519
+    IdentityFile /tmp/cid-runtime/worker_key
+    IdentitiesOnly yes
+    IdentityAgent none
+    PreferredAuthentications publickey
+    BatchMode yes
+    ForwardAgent no
+    ClearAllForwardings yes
+    RequestTTY no
+    ConnectTimeout 6
+    ServerAliveInterval 15
+    ServerAliveCountMax 3

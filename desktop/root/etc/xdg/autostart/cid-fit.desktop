@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CǐD · Fit oversized windows
+Name[zh_CN]=CǐD · 窗口适配
+Comment=Maximize oversized native tools when a smaller screen is connected
+Comment[zh_CN]=小屏下自动最大化放不下的文件管理器、终端和常用设置窗口
+Exec=/usr/local/bin/cid-fit
+Icon=preferences-desktop-display
+Terminal=false
+OnlyShowIn=XFCE;

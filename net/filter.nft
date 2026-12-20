@@ -1,0 +1,40 @@
+# The whole table is replaced in ONE nft transaction, including on restart.
+table inet cid {}
+delete table inet cid
+table inet cid {
+    set upstream { type ipv4_addr . inet_service; }
+    set worker { type ipv4_addr . inet_service; }
+    set relay { type ipv4_addr; }
+    chain pre_dns {
+        type filter hook output priority -120; policy accept;
+        # Docker DNATs its resolver before normal OUTPUT. No user may call it.
+        ip daddr 127.0.0.11 counter reject
+        oifname "lo" meta l4proto { udp,tcp } th dport 53 counter reject
+    }
+    chain egress {
+        type filter hook output priority filter; policy drop;
+        oifname "lo" accept
+        # Only sing-box (root, SO_MARK=1933) can talk directly to the node.
+        oifname "eth0" meta skuid 0 meta mark 1933 ip daddr . tcp dport @upstream counter accept
+        oifname "eth0" tcp sport 3000 ct direction reply ct state established counter accept
+        oifname "eth0" ip daddr . tcp dport @worker counter accept
+        # No accidental host/LAN, metadata, relay or IPv6 access, even via TUN.
+        ip daddr { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4 } counter reject
+        ip daddr @relay counter reject
+        oifname "tun0" meta l4proto { tcp, udp } th dport 853 counter reject
+        oifname "tun0" udp dport { 137, 138, 1900, 5353, 5355 } counter reject
+        oifname "tun0" meta l4proto { tcp, udp } th dport 53 counter accept
+        oifname "tun0" meta nfproto ipv4 meta l4proto { tcp, udp } counter accept
+        counter reject
+    }
+    chain ingress {
+        type filter hook input priority filter; policy drop;
+        iifname "lo" accept
+        ct state established,related accept
+        iifname "eth0" tcp dport 3000 ct state new accept
+        iifname "tun0" accept
+    }
+    chain transit {
+        type filter hook forward priority filter; policy drop;
+    }
+}

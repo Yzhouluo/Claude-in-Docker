@@ -1,0 +1,17 @@
+services:
+  net:
+    environment:
+      CID_HOSTRUN: "1"
+  desktop:
+    environment:
+      CID_RELAY_SAFE: "0"
+    secrets: [worker_key, worker_hosts]
+    volumes:
+      - type: bind
+        source: C:/CIDWork/code
+        target: /workspace/code
+        bind:
+          create_host_path: false
+secrets:
+  worker_key: {file: ./local/hostrun/worker}
+  worker_hosts: {file: ./local/hostrun/known_hosts}

@@ -1,0 +1,330 @@
+#!/usr/bin/python3
+"""Gesture-driven X11 clipboard for one authenticated CǐD desktop.
+No polling, no automatic host reads and no client-supplied source paths.
+"""
+import base64
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import re
+import secrets
+import shutil
+import socket
+import stat
+import struct
+import subprocess
+import tempfile
+import time
+import urllib.parse
+import gi
+
+gi.require_version('Gtk','3.0')
+gi.require_version('Gdk','3.0')
+from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
+
+LIMIT=8*1024*1024
+TEXT=1024*1024
+MAX_PIXELS=16*1024*1024
+SOCK='/tmp/cid-runtime/clipboard.sock'
+allowed=set(('txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql '
+             'jpg jpeg png gif bmp webp tif tiff pdf docx xlsx pptx odt ods odp '
+             'c h cpp hpp rs go java css ts tsx jsx rb r swift kt dart scala '
+             'zip gz tar tgz 7z mp3 wav ogg mp4 mkv mov webm').split())
+uploads={}
+staging=[]
+owner_serial=0
+file_ticket=None
+clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+
+
+class Denied(Exception):
+    pass
+
+
+def check(ok, why='invalid'):
+    if not ok:
+        raise Denied(why)
+
+
+def b64(data):
+    return base64.b64encode(data).decode('ascii')
+
+
+def image_size(w,h):
+    check(0<w<=8192 and 0<h<=8192 and w*h<=MAX_PIXELS,'size')
+
+
+def filename(name):
+    check(isinstance(name,str) and 0<len(name.encode('utf8'))<=220 and
+          not re.search(r'[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]',name)
+          and name==name.strip() and not name.startswith('.') and not name.endswith('.')
+          and not re.match(r'(?i)^(aux|nul|con|prn|com[0-9]|lpt[0-9])(?:\.|$)',name)
+          and '.' in name and name.rsplit('.',1)[1].lower() in allowed,'file')
+    return name
+
+
+def read_item(uri,remaining):
+    u=urllib.parse.urlsplit(uri)
+    check(u.scheme=='file' and u.netloc in ('','localhost') and not u.query and not u.fragment,'file')
+    p=urllib.parse.unquote(u.path,errors='strict')
+    check(p.startswith(('/home/cid/','/workspace/')) and not p.startswith('/workspace/code/'),'file')
+    parts=p[1:].split('/')
+    check(all(s and not s.startswith('.') for s in parts),'file')
+    name=filename(parts[-1])
+    flags=os.O_DIRECTORY|os.O_NOFOLLOW|os.O_RDONLY
+    fd=os.open('/',flags)
+    try:
+        for part in parts[:-1]:
+            nextfd=os.open(part,flags,dir_fd=fd)
+            os.close(fd)
+            fd=nextfd
+        with os.fdopen(os.open(name,os.O_NOFOLLOW|os.O_RDONLY|os.O_NONBLOCK,dir_fd=fd),'rb') as src:
+            data=os.fstat(src.fileno())
+            check(stat.S_ISREG(data.st_mode) and data.st_nlink==1,'file')
+            check(data.st_size<=remaining,'size')
+            buf=src.read(remaining+1)
+            check(len(buf)==data.st_size,'file')
+            return dict(name=name,data=b64(buf)),len(buf)
+    finally:
+        os.close(fd)
+
+
+# GTK 3 Python bindings have no gtk_clipboard_set_with_data wrapper.
+# Advertise both standard URI lists and the file-manager copy protocol.
+gtk=c.CDLL('libgtk-3.so.0')
+gdk=c.CDLL('libgdk-3.so.0')
+class Entry(c.Structure):
+    _fields_=[('target',c.c_char_p),('flags',c.c_uint),('info',c.c_uint)]
+
+
+def atom(name):
+    gdk.gdk_atom_intern.restype=c.c_void_p
+    return gdk.gdk_atom_intern(name,0)
+
+
+gtk.gtk_clipboard_get.restype=c.c_void_p
+gtk.gtk_clipboard_get.argtypes=[c.c_void_p]
+gtk.gtk_selection_data_set.argtypes=[c.c_void_p,c.c_void_p,c.c_int,c.c_char_p,c.c_int]
+gtk.gtk_selection_data_set.restype=None
+GET=c.CFUNCTYPE(None,c.c_void_p,c.c_void_p,c.c_uint,c.c_void_p)
+CLEAR=c.CFUNCTYPE(None,c.c_void_p,c.c_void_p)
+gtk.gtk_clipboard_set_with_data.argtypes=[c.c_void_p,c.POINTER(Entry),c.c_uint,GET,CLEAR,c.c_void_p]
+formats=(b'text/uri-list',b'x-special/gnome-copied-files')
+targets=(Entry*2)(Entry(formats[0],0,0),Entry(formats[1],0,1))
+file_uris=[]
+
+
+@GET
+def give_files(cb,selection,info,data):
+    payload=(('\r\n'.join(file_uris)+'\r\n') if info==0 else ('copy\n'+'\n'.join(file_uris))).encode()
+    gtk.gtk_selection_data_set(selection,atom(formats[info]),8,payload,len(payload))
+
+
+@CLEAR
+def clear_files(cb,data):
+    pass
+
+
+def set_files(files):
+    global file_uris
+    check(isinstance(files,list) and 1<=len(files)<=8,'size')
+    size=0
+    seen=set()
+    root=Path(tempfile.mkdtemp(prefix='cid-paste-'))
+    urls=[]
+    try:
+        for item in files:
+            name=filename(item['name'])
+            check(name.casefold() not in seen,'file')
+            seen.add(name.casefold())
+            buf=base64.b64decode(item['data'],validate=True)
+            size+=len(buf)
+            check(size<=LIMIT,'size')
+            dest=root/name
+            with dest.open('xb') as out:
+                out.write(buf)
+            urls.append(dest.as_uri())
+        file_uris=urls
+        check(gtk.gtk_clipboard_set_with_data(gtk.gtk_clipboard_get(atom(b'CLIPBOARD')),targets,2,give_files,clear_files,None),'file')
+        Gdk.Display.get_default().flush()
+        staging.append((time.monotonic()+900,root))
+    except Exception:
+        shutil.rmtree(root,ignore_errors=True)
+        raise
+
+
+def assign(obj):
+    if obj['kind']=='files':
+        set_files(obj['files'])
+    elif obj['kind']=='text':
+        text=obj['text']
+        check(isinstance(text,str) and '\0' not in text and 0<len(text.encode('utf8'))<=TEXT,'size')
+        clipboard.set_text(text,-1)
+    elif obj['kind']=='png':
+        data=base64.b64decode(obj['data'],validate=True)
+        check(len(data)<=LIMIT and data[:8]==b'\x89PNG\r\n\x1a\n' and data[12:16]==b'IHDR','image')
+        image_size(*struct.unpack('>II',data[16:24]))
+        loader=GdkPixbuf.PixbufLoader.new_with_type('png')
+        loader.write(data)
+        loader.close()
+        pix=loader.get_pixbuf()
+        image_size(pix.get_width(),pix.get_height())
+        clipboard.set_image(pix)
+    else:
+        raise Denied('invalid')
+    Gdk.Display.get_default().flush()
+
+
+def read_clip():
+    if clipboard.wait_is_uris_available():
+        uris=clipboard.wait_for_uris()
+        if uris and any(u.startswith('file:') for u in uris):
+            check(len(uris)<=8,'file')
+            remaining=LIMIT
+            files=[]
+            for uri in uris:
+                item,n=read_item(uri,remaining)
+                remaining-=n
+                files.append(item)
+            return dict(kind='files',files=files)
+    if clipboard.wait_is_image_available():
+        pix=clipboard.wait_for_image()
+        check(pix,'image')
+        image_size(pix.get_width(),pix.get_height())
+        ok,data=pix.save_to_bufferv('png',['compression'],['3'])
+        check(ok and len(data)<=LIMIT,'size')
+        return dict(kind='png',data=b64(data))
+    text=clipboard.wait_for_text()
+    check(text,'empty')
+    check(len(text.encode('utf8'))<=TEXT,'size')
+    return dict(kind='text',text=text)
+
+
+def active():
+    return subprocess.check_output(['xdotool','getwindowfocus'],timeout=1,stderr=subprocess.DEVNULL).strip()
+
+
+def press(key,shift):
+    combo=('ctrl+shift+' if shift else 'ctrl+')+key
+    subprocess.run(['xdotool','key','--delay','6',combo],check=True,timeout=1,
+                   stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+
+
+def changed(*args):
+    global owner_serial
+    owner_serial+=1
+
+
+def pump():
+    ctx=GLib.MainContext.default()
+    for _ in range(64):
+        if not ctx.pending():
+            break
+        ctx.iteration(False)
+
+
+def handle(obj):
+    global file_ticket
+    clean()
+    shift=obj.get('shift') is True
+    if obj['op']=='local':
+        pump()
+        check(file_ticket and file_ticket[0]==obj.get('ticket') and owner_serial==file_ticket[1]
+              and time.monotonic()<file_ticket[2],'empty')
+        press('v',shift)
+        return dict(kind='ok')
+    if obj['op']=='copy':
+        file_ticket=None
+        pump()
+        window=active()
+        prev=owner_serial
+        press('c',shift)
+        deadline=time.monotonic()+0.65
+        while time.monotonic()<deadline:
+            pump()
+            if owner_serial!=prev:
+                time.sleep(0.014)
+                pump()
+                check(active()==window,'focus')
+                result=read_clip()
+                check(active()==window,'focus')
+                if result['kind']=='files':
+                    result['ticket']=secrets.token_hex(16)
+                    file_ticket=(result['ticket'],owner_serial,time.monotonic()+900)
+                return result
+            time.sleep(0.008)
+        # Ctrl+C may simply interrupt a terminal. Never export a stale clipboard.
+        return dict(kind='none')
+    check(obj['op']=='put')
+    file_ticket=None
+    token=obj['id']
+    check(re.fullmatch('[a-f0-9]{32}',token))
+    index=obj['index']
+    part=obj['part']
+    check(type(index) is int and 0<=index<48 and isinstance(part,str) and len(part)<=400000)
+    if index==0:
+        check(len(uploads)<3,'busy')
+        uploads[token]=[time.monotonic()+45,active(),[],0]
+    entry=uploads.get(token)
+    check(entry and index==len(entry[2]))
+    entry[3]+=len(part.encode('utf8'))
+    check(entry[3]<=12*1024*1024,'size')
+    entry[2].append(part)
+    if obj.get('last') is True:
+        uploads.pop(token)
+        check(entry[1]==active(),'focus')
+        assign(json.loads(''.join(entry[2])))
+        check(entry[1]==active(),'focus')
+        press('v',shift)
+    return dict(kind='ok')
+
+
+def clean():
+    now=time.monotonic()
+    for token in list(uploads):
+        if uploads[token][0]<=now:
+            uploads.pop(token)
+    while staging and (staging[0][0]<=now or len(staging)>8):
+        shutil.rmtree(staging.pop(0)[1],ignore_errors=True)
+    return True
+
+
+def exact(conn,n):
+    buf=bytearray()
+    while len(buf)<n:
+        block=conn.recv(n-len(buf))
+        check(block)
+        buf.extend(block)
+    return bytes(buf)
+
+
+def receive(source,condition):
+    conn,_=listener.accept()
+    with conn:
+        conn.settimeout(3)
+        try:
+            n=struct.unpack('>I',exact(conn,4))[0]
+            check(0<n<=850000)
+            result=handle(json.loads(exact(conn,n)))
+        except Denied as e:
+            result=dict(error=str(e))
+        except Exception:
+            result=dict(error='unavailable')
+        data=json.dumps(result,ensure_ascii=False,separators=(',',':')).encode()
+        try:
+            conn.sendall(struct.pack('>I',len(data))+data)
+        except OSError:
+            pass
+    return True
+
+
+os.umask(0o077)
+listener=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM)
+Path(SOCK).unlink(missing_ok=True)
+listener.bind(SOCK)
+listener.listen(4)
+clipboard.connect('owner-change',changed)
+GLib.io_add_watch(listener.fileno(),GLib.PRIORITY_DEFAULT,GLib.IO_IN,receive)
+GLib.timeout_add_seconds(30,clean)
+Gtk.main()

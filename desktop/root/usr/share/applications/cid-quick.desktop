@@ -1,0 +1,10 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=CǐD
+Comment=Claude-in-Docker · 应用、输入法与外观设置
+Name[zh_CN]=CǐD
+Exec=/usr/local/bin/cid-quick
+Icon=cid
+Categories=Utility;
+Terminal=false

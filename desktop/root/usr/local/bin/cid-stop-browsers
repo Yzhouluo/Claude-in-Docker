@@ -1,0 +1,48 @@
+#!/usr/bin/python3 -I
+"""Close browser windows normally before taking X and D-Bus down.
+
+Chrome can leave its profile locked on SIGTERM. Only ask matching windows
+to close. Do not acknowledge prompts, signal child processes or unlink files.
+"""
+import os
+from pathlib import Path
+import re
+import subprocess as sp
+import time
+
+APPS = {"/opt/google/chrome/chrome": "google-chrome",
+        "/usr/lib/claude-desktop/claude-desktop": "com.anthropic.claude"}
+ENV = dict(os.environ, DISPLAY=":0", XAUTHORITY="/tmp/cid-session/Xauthority")
+
+
+def close():
+    if os.getuid() != 1000:
+        return
+    end = time.monotonic() + 5
+    result = sp.run(["/usr/bin/wmctrl", "-lpx"], env=ENV, capture_output=True, timeout=1)
+    pending = set()
+    for line in result.stdout.decode(errors="replace").splitlines():
+        fields = line.split(maxsplit=3)
+        if len(fields) != 4 or not re.fullmatch(r"0x[0-9a-f]+", fields[0]) or not fields[2].isdigit():
+            continue
+        proc = Path("/proc") / fields[2]
+        try:
+            kind = APPS.get(os.readlink(proc/"exe"))
+            if not kind or proc.stat().st_uid != os.getuid() or kind not in fields[3].lower().split()[0]:
+                continue
+            if time.monotonic() >= end:
+                break
+            sp.run(["/usr/bin/wmctrl","-i","-c",fields[0]], env=ENV, timeout=0.5,
+                   stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+            pending.add(proc)
+        except (OSError, sp.TimeoutExpired):
+            continue
+    while time.monotonic() < end and any((proc/"exe").exists() for proc in pending):
+        time.sleep(0.08)
+
+
+if __name__ == "__main__":
+    try:
+        close()
+    except (OSError, sp.TimeoutExpired):
+        pass

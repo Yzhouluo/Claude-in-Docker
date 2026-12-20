@@ -1,0 +1,4 @@
+# Selected exclusively by Windows after verifying the private recovery record.
+services:
+  desktop:
+    image: "${CID_PERSONAL_IMAGE:?Expected a verified local desktop snapshot}"

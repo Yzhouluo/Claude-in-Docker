@@ -1,0 +1,24 @@
+http://@@CID_HOST@@ {
+    @proof {
+        method GET HEAD
+        path /.well-known/acme-challenge/*
+    }
+    handle @proof {
+        reverse_proxy 127.0.0.1:17480 {
+            header_up -Authorization
+            header_up -Cookie
+        }
+    }
+    handle {
+        redir https://@@CID_HOST@@:14443/ 302
+    }
+}
+
+https://@@CID_HOST@@ {
+    header {
+        -Server
+        Referrer-Policy "no-referrer"
+        Cache-Control "no-store"
+    }
+    redir https://@@CID_HOST@@:14443/ 302
+}

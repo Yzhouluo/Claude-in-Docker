@@ -1,0 +1,20 @@
+#!/bin/sh
+# Chromium 159 explicitly disables line wrapping for its early profile
+# question. Keep the original text, choices and exit codes. Do not change
+# other applications' use of Zenity, or touch anything in the profile.
+if [ "$#" -eq 10 ] && [ "$1" = --question ] && [ "$2" = --title ] &&
+   [ "$3" = 'Google Chrome' ] && [ "$4" = --text ] && [ "$6" = --ok-label ] &&
+   [ "$8" = --cancel-label ] && [ "${10}" = --no-wrap ] &&
+   [ "$(/usr/bin/readlink "/proc/$PPID/exe" 2>/dev/null)" = /opt/google/chrome/chrome ]; then
+    size=$(/usr/bin/xdotool getdisplaygeometry 2>/dev/null)
+    width=774
+    case "${size%% *}" in
+        ''|*[!0-9]*) ;;
+        *) screen=${size%% *}
+           if [ "$screen" -lt 1040 ]; then width=$((screen-264)); fi
+           if [ "$width" -lt 300 ]; then width=300; fi ;;
+    esac
+    exec /usr/bin/zenity "$1" "$2" "$3" "$4" "$5" "$6" "$7" "$8" "$9" \
+        --width="$width" --no-markup --default-cancel --icon=google-chrome
+fi
+exec /usr/bin/zenity "$@"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Name=Claude Code
+Comment=Run Claude Code in the persistent workspace
+Exec=/usr/local/bin/cid-code
+Icon=cid-code
+Terminal=false
+Type=Application
+Categories=Development;ConsoleOnly;

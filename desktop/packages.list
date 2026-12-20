@@ -1,0 +1,45 @@
+# Optional Debian packages, one per line. Managed by cid.ps1 apps.
+# Xfce appearance and readable code
+greybird-gtk-theme
+orchis-gtk-theme
+# GTK needs the SVG pixbuf loader for Papirus and Xfce icons.
+librsvg2-common
+papirus-icon-theme
+fonts-jetbrains-mono
+# Search, terminal sessions and native preference dialog
+ripgrep
+fd-find
+tmux
+python3-gi
+gir1.2-gtk-3.0
+at-spi2-core
+fcitx5-frontend-qt5
+gvfs
+xfce4-notifyd
+# Native, DPI-aware early dialogs for Chrome (before its own UI is ready).
+zenity
+# Local project toolchain, including npm / pip native build dependencies
+build-essential
+file
+less
+xz-utils
+# Everyday development, file handling and network diagnostics
+iputils-ping
+bind9-dnsutils
+wget
+nano
+vim-tiny
+rsync
+zip
+tree
+htop
+lsof
+sqlite3
+bash-completion
+pkgconf
+libcap2-bin
+openssl
+cmake
+ninja-build
+man-db
+sudo

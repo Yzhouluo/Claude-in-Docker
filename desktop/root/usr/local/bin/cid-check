@@ -1,0 +1,48 @@
+#!/bin/sh
+# Read-only local health checks. Do not print IPs, host identifiers, tokens
+# or account data. Networking probes are separate and run from Windows.
+set -eu
+export PATH=/usr/local/bin:/usr/bin:/bin
+cd /workspace
+echo 'CǐD   ·   Claude-in-Docker'
+echo
+google-chrome-stable --version
+dpkg-query -W claude-desktop selkies
+echo "Claude Code  $(claude --version)  ·  stable"
+echo "Node.js  $(node -v)    npm  $(npm -v)"
+python3 --version
+git --version
+echo
+test "$(id -u)" = 1000 && test "$(id -un)" = cid
+test -w /workspace && test -w "$HOME"
+test -r /etc/machine-id && grep -Eq '^[a-f0-9]{32}$' /etc/machine-id
+test ! -w /etc/machine-id
+echo '✓  普通用户、独立标识和工作目录'
+if [ "${CID_SUDO:-0}" = 1 ]; then
+    test "$(sudo -n id -u)" = 0
+    echo '✓  已启用容器内免密 sudo，请仅执行可信脚本'
+else
+    grep -q '^NoNewPrivs:.*1' /proc/self/status
+fi
+grep -q '^CapEff:.*0000000000000000' /proc/self/status
+test ! -w /usr/bin
+test ! -S /var/run/docker.sock
+for file in desktop_password relay_backend node_config node_endpoint; do
+    test ! -e "/run/secrets/$file"
+done
+echo '✓  权限模式与凭据隔离'
+test -S /tmp/cid-runtime/cid-ime.sock
+test -S /tmp/cid-runtime/selkies.sock
+echo '✓  输入服务和桌面串流'
+if [ -f /run/secrets/worker_key ]; then
+    echo 'Windows 协同已配对，可运行 hostrun --check'
+else
+    echo 'Windows 协同未配对'
+fi
+echo
+echo '工作文件放在 /workspace，Python 项目使用 python3 -m venv .venv'
+echo '在 Windows 项目目录运行 cid.cmd check 可验证 DNS 和网络'
+echo '更新 Chrome 可在 Windows 运行 cid.cmd apps upgrade chrome'
+echo '保存工作后使用 cid.cmd apps apply 切换版本'
+echo '系统与备份在 Windows 控制台中管理。使用 CǐD 重建桌面可保留系统改动。'
+echo '直接在 Docker 中删除容器会丢失未备份的改动。'

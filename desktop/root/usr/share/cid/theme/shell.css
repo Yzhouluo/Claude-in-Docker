@@ -1,0 +1,73 @@
+/* Xfce 4.20. Keep all adjustments local to this theme. */
+XfdesktopIconView.view, XfdesktopIconView.view.cell {
+  /* 76 × 2.04 + 2 × 3 = 161 px. Four rows fit at 1280×720 with 56px panel. */
+  -XfdesktopIconView-cell-text-width-proportion: 2.04;
+  -XfdesktopIconView-cell-spacing: 4;
+  -XfdesktopIconView-cell-padding: 3;
+  -XfdesktopIconView-label-radius: 5;
+  -XfdesktopIconView-ellipsize-icon-labels: false;
+  color: #ffffff;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(1,12,26,.95);
+  -gtk-icon-shadow: none;
+  background-color: transparent;
+}
+XfdesktopIconView.view .label, XfdesktopIconView.view.cell.label,
+XfdesktopIconView.view.label, XfdesktopIconView.view .label:backdrop {
+  color: #ffffff;
+  background-color: transparent;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(1,12,26,.95);
+}
+XfdesktopIconView.view:active, XfdesktopIconView.view:selected,
+XfdesktopIconView.view:selected .label, XfdesktopIconView.view.cell.label:selected {
+  color: #ffffff;
+  background-color: #215d9b;
+  border-radius: 6px;
+  text-shadow: none;
+}
+XfdesktopIconView.view:hover, XfdesktopIconView.view.cell.label:hover {
+  color: #ffffff;
+  background-color: rgba(8,27,52,.58);
+}
+.xfce4-panel .tasklist, .tasklist, XfceTasklist, XfceTasklist.tasklist {
+  -XfceTasklist-max-button-length: 420;
+  -XfceTasklist-min-button-length: 126;
+}
+.xfce4-panel, .xfce4-panel.background {
+  background-color: #192738;
+  color: #f6faff;
+  border: none;
+}
+.xfce4-panel button, .xfce4-panel button.flat, .xfce4-panel button label,
+.xfce4-panel label, .xfce4-panel image {
+  color: #f2f6fc;
+  text-shadow: none;
+  font-size: 9pt;
+}
+.xfce4-panel button {
+  background-image: none;
+  background-color: transparent;
+  border: none;
+  padding: 0 6px;
+  border-radius: 7px;
+}
+.xfce4-panel button:hover {background-color: #344760;}
+.xfce4-panel .tasklist button:checked, .xfce4-panel button:checked {
+  background-color: #304760;
+  box-shadow: inset 0 -3px #8fc2ff;
+}
+.xfce4-panel .pager button {padding: 0;}
+.xfce4-panel .pager button:checked {background-color: #4873a0;}
+#XfcePanelWindowWrapper, #XfcePanelWindowWrapper.background, .xfce4-panel.background button.flat {background-color: #192738;}
+.xfce4-panel button label {padding: 0 4px;}
+.xfce4-panel .tasklist button label {font-size: 8.5pt;}
+headerbar button.titlebutton {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 2px;
+  margin: 2px;
+}
+/* Keep standard XDG names on one line at 175–200% without shrinking the tree or menu. */
+window.thunar .view:not(treeview):not(textview) { font-size: 80%; }
+headerbar button.titlebutton image { -gtk-icon-transform: scale(1.2); }

@@ -1,0 +1,114 @@
+#!/usr/bin/python3
+"""Prepare a native Xfce session as uid 1000, before xfdesktop owns its cache."""
+from pathlib import Path
+import hashlib, os, re, subprocess, tempfile
+
+HOME=Path.home()
+STATE=HOME/".config/cid"
+OLD={
+ "com.anthropic.Claude":"4fb8f359c649c8550742a8f6ba7ca781efd66081dd547c5adaa2f9087117f98a",
+ "cid-claude-code":"94dba7bdd302c69d153507d8fe2dc3635ddb2f1f500bce72e7766d1617f4754e",
+ "google-chrome":"699d3a58d21ecba087fd124a4343fee5d76524f31d997d2074381e1f69be71d5",
+ "cid-quick":"3f4c3c4708dddc9bb0f4f2ae1a50b75796cae2b7c0f4731387b9e3ba9eba846b",
+ "cid-transfer":"dbee6e8744bf4dfb69f8b91fd976112a2cb63e388e1a1390cfeaca9ded8f019b",
+}
+def atomic(path,data,mode=0o600):
+    if not path.is_relative_to(HOME) or path.parent.resolve()!=path.parent or path.is_symlink():
+        raise ValueError("Unexpected destination")
+    path.parent.mkdir(parents=True,exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+        f.write(data)
+        os.fchmod(f.fileno(),mode)
+    os.replace(f.name,path)
+def digest(f):
+    return hashlib.sha256(f.read_bytes()).hexdigest()
+def launchers(desk,fresh):
+    trusted=True
+    for name,old in OLD.items():
+        file=name+".desktop"
+        path=desk/file
+        base=Path("/usr/share/cid/desktop" if name=="google-chrome" else "/usr/share/applications")
+        ref=base/file
+        if ref.is_symlink() or not ref.is_file() or ref.stat().st_uid!=0:
+            raise ValueError("Invalid application reference")
+        if path.is_symlink():continue
+        if path.exists():
+            if not path.is_file() or path.stat().st_size>131072:continue
+            known={old,digest(ref)}
+            if name=="cid-claude-code":
+                known.add("2b7e896a1d6022e6a1891075da91bd2bf5b39e2e9b3faea71f548344b27dd825")
+            if digest(path) not in known or not os.access(path,os.X_OK):continue
+        elif not fresh:continue
+        if not path.exists() or digest(path)!=digest(ref):
+            atomic(path,ref.read_bytes(),0o755)
+        # Bind trust to the hash of the root-owned application, never a user's copy.
+        result=subprocess.run(["gio","set","-t","string",str(path),"metadata::xfce-exe-checksum",digest(ref)],timeout=8)
+        if result.returncode:trusted=False
+    return trusted
+def bookmarks():
+    file=HOME/".config/gtk-3.0/bookmarks"
+    if file.is_symlink() or file.parent.resolve()!=file.parent:return
+    if file.exists() and (not file.is_file() or file.stat().st_size>1048576):return
+    old=file.read_bytes() if file.is_file() else b""
+    urls={s.split()[0].rstrip(b"/") for s in old.splitlines() if s.strip()}
+    extra=b"".join((url+" "+name+"\n").encode() for url,name in [
+        ("file:///workspace","工作区"),("file:///workspace/Transfer","文件交换")] if url.encode() not in urls)
+    if extra:
+        atomic(file,old+(b"\n" if old and not old.endswith(b"\n") else b"")+extra)
+def layout(desk,fresh):
+    # Xfce 4.20 uses monitor-specific records. Leave foreign schemas, additional
+    # monitors and custom positions alone. Keep the previous cache outside Xfce.
+    path=HOME/".config/xfce4/desktop/icons.screen0.yaml"
+    if path.is_symlink() or path.parent.resolve()!=path.parent:return
+    app=[str(desk/(name+".desktop")) for name in OLD]
+    order=[*app[:4],str(HOME),app[4],"/","trash:///"]
+    positions={name:(i%4,i//4) for i,name in enumerate(order)}
+    if path.is_file():
+        if path.stat().st_size>1048576:return
+        original=path.read_text()
+        if original.count("\n  icons:\n")!=1 or original.count("\n  - id:")!=1:return
+        header,body=original.split("\n  icons:\n")
+        pattern=re.compile(r'    "([^"\n]+)":\n      row: ([0-9]+)\n      col: ([0-9]+)\n')
+        items=list(pattern.finditer(body))
+        if not items or "".join(m[0] for m in items)!=body:return
+        coords={}
+        for m in items:
+            key=re.sub(r"^/home/desktop(?=/|$)",str(HOME),m[1])
+            if key not in coords or key==m[1]:coords[key]=(int(m[2]),int(m[3]))
+        # Only reflow the original known factory layout, never a custom grid.
+        stock={app[0]:(4,0),app[1]:(3,0),app[2]:(1,1),app[3]:(5,0),
+               str(HOME):(0,0),app[4]:(0,1),"/":(1,0),"trash:///":(2,0)}
+        if coords==stock:coords=positions
+        if coords=={m[1]:(int(m[2]),int(m[3])) for m in items} and len(items)==len(coords):return
+        if not (STATE/"layout-before-v2.yaml").exists():
+            atomic(STATE/"layout-before-v2.yaml",original.encode())
+    elif fresh and desk==HOME/"Desktop":
+        # Initial single-screen Xvfb geometry. A different monitor has a
+        # different id, in which case xfdesktop selects its own native layout.
+        header=('configs:\n- level: 0\n  monitors:\n'
+                '  - id: "5709fc3168ec609e37cbc3c8b36fd12a99ff5620"\n'
+                '    display_name: "screen"\n    geometry:\n      x: 0\n      y: 0\n'
+                '      width: 1920\n      height: 1080')
+        coords=positions
+    else:return
+    body="".join(f'    "{name}":\n      row: {row}\n      col: {col}\n' for name,(row,col) in coords.items())
+    atomic(path,(header+"\n  icons:\n"+body).encode())
+def main():
+    if os.getuid()!=1000 or HOME!=Path("/home/cid"):raise SystemExit("Unexpected account")
+    if STATE.resolve()!=STATE:return
+    STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
+    previous=STATE/"shortcuts-v2"
+    done=STATE/"shortcuts-v3"
+    if done.exists():return
+    fresh=not previous.is_file() and not (STATE/"shortcuts-v1").is_file()
+    desk=Path(subprocess.check_output(["xdg-user-dir","DESKTOP"],text=True,timeout=5).strip())
+    if HOME not in desk.parents or desk.resolve()!=desk:return
+    desk.mkdir(parents=True,exist_ok=True)
+    trusted=launchers(desk,fresh)
+    if not previous.is_file():
+        bookmarks()
+        layout(desk,fresh)
+    if trusted:
+        if not previous.exists():atomic(previous,b"2\n")
+        atomic(done,b"3\n")
+if __name__=="__main__":main()

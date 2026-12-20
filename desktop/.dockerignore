@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!cache/
+!cache/*.deb
+!cache/*.asc
+!cache/claude
+!out/
+!out/cid-gate
+!out/libcidcommit.so
+!out/node.tar.xz
+!out/egl/
+!out/egl/libcuda.so.1
+!root/
+!root/**
+!packages.list
+!capacity.c

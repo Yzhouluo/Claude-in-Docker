@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=CǐD Xfce preferences
+Exec=/usr/local/bin/cid-display auto
+Terminal=false
+OnlyShowIn=XFCE;
+NoDisplay=true

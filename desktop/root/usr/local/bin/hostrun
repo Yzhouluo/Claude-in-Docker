@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""CID local mode. Run a PowerShell task on the paired Windows machine over pinned OpenSSH."""
+import argparse
+import base64
+import os
+from pathlib import Path, PureWindowsPath
+import re
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = Path("/workspace/code")
+JOBS = Path.home() / ".cache" / "hostrun-windows"
+
+# A named Windows Job Object scopes cancellation to the exact process tree.
+# No taskkill, PID reuse, administrative rights, or machine-wide service.
+JOB_API = r"""
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.ComponentModel;
+public static class CidJob {
+    [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+    static extern IntPtr CreateJobObject(IntPtr attr, string name);
+    [DllImport("kernel32.dll", SetLastError=true, CharSet=CharSet.Unicode)]
+    static extern IntPtr OpenJobObject(uint access, bool inherit, string name);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll", SetLastError=true)]
+    static extern bool TerminateJobObject(IntPtr job, uint status);
+    public static void Start(string name) {
+        var job = CreateJobObject(IntPtr.Zero, name);
+        int err = Marshal.GetLastWin32Error();
+        if (job == IntPtr.Zero || err == 183) throw new Win32Exception(err);
+        if (!AssignProcessToJobObject(job, new IntPtr(-1)))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+    public static void Stop(string name) {
+        var job = OpenJobObject(8, false, name);
+        if (job == IntPtr.Zero || !TerminateJobObject(job, 143))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+    }
+}
+'@
+"""
+
+
+def remote_dir(cwd):
+    root = ROOT
+    if not cwd.is_relative_to(root):
+        if cwd == Path.home() or cwd == Path("/workspace"):
+            return r"C:\CIDWork\code"
+        raise ValueError("outside /workspace/code; use -H or cd /workspace/code first")
+    parts = cwd.relative_to(root).parts
+    if any("\\" in p or ":" in p or p.endswith((" ", ".")) for p in parts):
+        raise ValueError("incompatible Windows path")
+    return str(PureWindowsPath(r"C:\CIDWork\code", *parts))
+
+
+def command(script, directory):
+    # No user text is interpreted by cmd.exe. Read the UTF-8 script over stdin
+    # to avoid cmd's length limit, quoting rules and exposure in process lists.
+    wrapper = r"""
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$utf = New-Object System.Text.UTF8Encoding($false)
+[Console]::InputEncoding = [Console]::OutputEncoding = $OutputEncoding = $utf
+try {
+    $src = [Console]::In.ReadToEnd()
+    $global:LASTEXITCODE = 0
+    & ([ScriptBlock]::Create($src))
+    if (-not $? -and -not $LASTEXITCODE) { exit 1 }
+    exit $LASTEXITCODE
+} catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
+"""
+    encoded = base64.b64encode(wrapper.encode("utf-16le")).decode("ascii")
+    location = "$HOME" if directory is None else "'" + directory.replace("'", "''") + "'"
+    src = "Set-Location -LiteralPath " + location + "\n" + script + "\n"
+    return ["ssh", "-F", "/etc/cid/ssh_config", "-T", "cid-windows", "powershell.exe -NoProfile -NonInteractive "
+            "-NoLogo -OutputFormat Text -EncodedCommand " + encoded], src.encode("utf-8")
+
+
+def job_path(name):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}", name):
+        raise ValueError("invalid job name")
+    return JOBS / name
+
+
+def birth(pid):
+    # Check start time as well as PID, including after a desktop restart.
+    return Path("/proc/sys/kernel/random/boot_id").read_text().strip() + ":" + (
+        Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[19])
+
+
+def status(path):
+    if (path / "exit").exists():
+        return int((path / "exit").read_text())
+    try:
+        pid, stamp = (path / "supervisor").read_text().split()
+        if birth(int(pid)) == stamp:
+            return None
+    except (OSError, ValueError):
+        pass
+    return 255
+
+
+def launch(name, script, directory):
+    path = job_path(name)
+    path.mkdir(mode=0o700, parents=True, exist_ok=False)
+    token = uuid.uuid4().hex
+    (path / "token").write_text(token)
+    prefix = JOB_API + f"[CidJob]::Start('CID-{token}')\n"
+    argv, data = command(prefix + script, directory)
+    ready, notify = os.pipe()
+    if os.fork():
+        os.close(notify)
+        if not os.read(ready, 1):
+            raise ValueError("supervisor failed to start")
+        print(f"started {name} (hostrun --attach {name})")
+        return 0
+    os.close(ready)
+    os.setsid()
+    os.chdir("/")
+    with open(os.devnull, "rb") as empty, (path / "log").open("wb") as log:
+        os.dup2(empty.fileno(), 0)
+        os.dup2(log.fileno(), 1)
+        os.dup2(log.fileno(), 2)
+        pid = os.getpid()
+        (path / "supervisor").write_text(f"{pid} {birth(pid)}")
+        os.write(notify, b"1")
+        os.close(notify)
+        code = 255
+        try:
+            code = subprocess.run(argv, input=data).returncode
+        finally:
+            (path / "result").write_text(str(code))
+            (path / "result").replace(path / "exit")
+    os._exit(0)
+
+
+def manage(args):
+    if args.ls:
+        for path in sorted(JOBS.glob("*/")):
+            rc = status(path)
+            print(path.name, "running" if rc is None else f"exit={rc}")
+        return 0
+    path = job_path(args.attach or args.log or args.kill)
+    with (path / "log").open("rb") as stream:
+        if args.kill:
+            token = (path / "token").read_text()
+            if status(path) is not None or not re.fullmatch("[0-9a-f]{32}", token):
+                raise ValueError("no active remote process identified")
+            stop = JOB_API + f"[CidJob]::Stop('CID-{token}')"
+            argv, data = command(stop, None)
+            return subprocess.run(argv, input=data).returncode
+        while True:
+            rc = status(path)
+            shutil.copyfileobj(stream, sys.stdout.buffer)
+            sys.stdout.buffer.flush()
+            if args.log or rc is not None:
+                return 0 if args.log else rc
+            time.sleep(0.25)
+
+
+def main():
+    if not Path('/tmp/cid-runtime/worker_key').is_file():
+        sys.exit('Windows access is off. Pair from the Windows host first.')
+    parser = argparse.ArgumentParser(description=__doc__)
+    location = parser.add_mutually_exclusive_group()
+    location.add_argument("-H", action="store_true", help="run in the Windows worker's home")
+    location.add_argument("-C", type=Path, help="choose a shared work directory")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--check", action="store_true", help="print identity, engine and working directory")
+    mode.add_argument("-d", metavar="NAME", help="run in background until desktop stops")
+    mode.add_argument("--ls", action="store_true")
+    for option in ("attach", "kill", "log"):
+        mode.add_argument("--" + option, metavar="NAME")
+    parser.add_argument("script", nargs="?", help="one PowerShell script, or - to read from stdin")
+    args = parser.parse_args()
+    os.umask(0o077)
+    if args.ls or args.attach or args.kill or args.log:
+        try:
+            return manage(args)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+    script = args.script
+    if args.check:
+        script = 'whoami.exe; $PSVersionTable.PSVersion.ToString(); (Get-Location).Path'
+    elif script == "-":
+        script = sys.stdin.read()
+    if not script:
+        parser.error("provide a PowerShell command")
+    try:
+        cwd = args.C.resolve(strict=True) if args.C else Path.cwd()
+        if args.check and not args.C and not cwd.is_relative_to(ROOT):
+            cwd = ROOT
+        directory = None if args.H else remote_dir(cwd)
+        if args.d:
+            return launch(args.d, script, directory)
+        argv, data = command(script, directory)
+        result = subprocess.run(argv, input=data)
+        return result.returncode
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

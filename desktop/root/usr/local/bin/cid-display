@@ -1,0 +1,233 @@
+#!/usr/bin/python3
+"""Small, reversible Xfce preferences. Runs only as the desktop user."""
+import json, os, re, subprocess as sp, sys, time
+from pathlib import Path
+if os.getuid()!=1000: raise SystemExit("Desktop user required")
+base=Path.home()/".config"/"cid"
+base.mkdir(mode=0o700,parents=True,exist_ok=True)
+original=base/"xfce-before-v1.json"
+upgrade=base/"xfce-before-v2.json"
+v2=base/"appearance-v2"
+v3prefs=base/"xfce-before-v3.json"
+applied=base/"appearance-v3"
+placement=base/"xfce-before-placement.json"
+center=[("xfwm4","/general/placement_ratio","int","60")]
+scale=base/"dpi"
+def run(*args,**kwargs):
+    return sp.run(args,text=True,stdout=sp.PIPE,stderr=sp.PIPE,timeout=8,**kwargs)
+def read(c,p):
+    a=run("xfconf-query","-c",c,"-p",p)
+    if a.returncode:return None
+    if p.endswith("/background-rgba"):
+        rgba=re.findall(r"(?m)^([01](?:[.,][0-9]+)?)$",a.stdout)
+        if len(rgba)==4:return [s.replace(",",".") for s in rgba]
+    return a.stdout.rstrip("\n")
+def write(c,p,t,v):
+    cur=read(c,p)
+    if cur==v:return
+    args=["xfconf-query","-c",c,"-p",p]
+    if v is None:args+=["-r"]
+    elif t=="rgba":
+        if not isinstance(v,list) or len(v)!=4 or not all(0<=float(q)<=1 for q in v):return
+        if cur is None:args+=["-n","-a"]
+        for q in v:args+=["-t","double","-s",str(q)]
+    else:
+        if cur is None:args+=["-n","-t",t]
+        args+=["-s",v]
+    r=run(*args)
+    if r.returncode:raise RuntimeError(f"Failed to set {c} {p}: {r.stderr.strip()}")
+STOCK=("/usr/share/backgrounds/xfce/xfce-stripes.svg","/usr/share/backgrounds/xfce/xfce-cp-dark.svg")
+LAKES=("/usr/share/backgrounds/cid/lake.png","/usr/share/backgrounds/cid/moon.png")
+def backdrop(dark,stock=False,automatic=False):
+    image=(STOCK if stock else LAKES)[int(dark)]
+    if not Path(image).is_file():raise RuntimeError("Wallpaper missing")
+    result=[]
+    for workspace in range(4):
+        key=f"/backdrop/screen0/monitorscreen/workspace{workspace}/"
+        if automatic and read("xfce4-desktop",key+"last-image") not in (None,"",*STOCK):continue
+        result.extend((("xfce4-desktop",key+"image-style","int","5"),
+                       ("xfce4-desktop",key+"last-image","string",image)))
+    return result
+def tools():
+    # Dark neutral terminal even on light desktops. Preserve custom colours.
+    palette=("#14222e;#ef7475;#8bce9d;#edc17b;#83bfff;#c2a6ec;#79d7d2;#dae5ef;"
+             "#859aaa;#ff9695;#addeb0;#ffdc98;#acd2ff;#dbbcff;#a0e9df;#ffffff")
+    return [
+       ("xfce4-terminal","/color-foreground","string","#e1ecf5"),
+       ("xfce4-terminal","/color-background","string","#12212f"),
+       ("xfce4-terminal","/color-cursor","string","#a4ded9"),
+       ("xfce4-terminal","/color-palette","string",palette),
+       ("xfce4-terminal","/scrolling-lines","uint","10000"),
+       ("thunar","/shortcuts-icon-size","string","THUNAR_ICON_SIZE_32"),
+       ("thunar","/last-icon-view-zoom-level","string","THUNAR_ZOOM_LEVEL_150_PERCENT"),
+    ]
+def repair_panel():
+    # Selkies starts xfconfd in its own settings directory, independent of the
+    # regular home. Use the live API and only repair old directory shortcuts.
+    result=run("xfconf-query","-c","xfce4-panel","-l")
+    for key in result.stdout.splitlines():
+        if not re.fullmatch(r"/plugins/plugin-[0-9]+/base-directory",key):continue
+        value=read("xfce4-panel",key) or ""
+        if value=="/home/desktop" or value.startswith("/home/desktop/"):
+            write("xfce4-panel",key,"string",str(Path.home())+value[len("/home/desktop"):])
+def theme(dark=False):
+    variant="CǐD-Dark" if dark else "CǐD-Light"
+    icon="Papirus-Dark" if dark else "Papirus"
+    return [
+       ("xsettings","/Net/ThemeName","string",variant),
+       ("xsettings","/Net/IconThemeName","string",icon),
+       ("xsettings","/Gtk/FontName","string","Sans 10"),
+       ("xsettings","/Gtk/MonospaceFontName","string","JetBrains Mono 10"),
+       ("xsettings","/Xft/Antialias","int","1"),
+       ("xsettings","/Xft/Hinting","int","1"),
+       ("xsettings","/Xft/HintStyle","string","hintslight"),
+       ("xsettings","/Xft/RGBA","string","none"),
+       ("xfwm4","/general/theme","string",variant),
+       ("xfwm4","/general/title_font","string","Noto Sans SemiBold 9"),
+       ("xfwm4","/general/button_layout","string","O|HMC"),
+       ("xfce4-panel","/panels/dark-mode","bool","true" if dark else "false"),
+       ("xfce4-terminal","/font-name","string","JetBrains Mono 10"),
+       ("xfce4-terminal","/font-use-system","bool","false"),
+    ]
+def sizing(n):
+    factor=n/96
+    return [
+       # Xfdesktop measures wrapping on style changes. Set the icon width first.
+       ("xfce4-desktop","/desktop-icons/icon-size","uint",str(round(38*factor))),
+       ("xsettings","/Xft/DPI","int",str(n)),
+       ("xsettings","/Gtk/CursorThemeSize","int",str(round(24*factor))),
+       ("xfce4-panel","/panels/panel-1/size","uint",str(round(28*factor))),
+       ("xfce4-panel","/panels/panel-1/icon-size","uint",str(round(16*factor))),
+       ("xfce4-panel","/panels/panel-2/size","uint",str(round(35*factor))),
+       ("xfce4-panel","/panels/panel-2/icon-size","uint",str(round(24*factor))),
+    ]
+def shell():
+    # Configure only the stock Xfce plugins. Respect removals and reused IDs.
+    values=[
+        ("xfce4-desktop","/desktop-icons/font-size","int","9"),
+        ("xfce4-desktop","/desktop-icons/use-custom-font-size","bool","true"),
+        ("thunar","/last-window-width","int","1140"),
+        ("thunar","/last-window-height","int","734"),
+        ("thunar","/last-separator-position","int","276"),
+        ("thunar","/misc-small-toolbar-icons","bool","false"),
+    ]
+    for panel in ("panel-1","panel-2"):
+        prefix="/panels/"+panel
+        if read("xfce4-panel",prefix+"/size") is not None:
+            values.extend([("xfce4-panel",prefix+"/background-rgba","rgba",["0.098000","0.153000","0.220000","1.000000"]),
+                           ("xfce4-panel",prefix+"/background-style","uint","1")])
+    for ident,name,items in (
+        (1,"applicationsmenu",[("button-icon","string","applications-other"),("button-title","string","Apps")]),
+        (4,"pager",[("rows","uint","2")]),
+        (6,"systray",[("icon-size","int","28")]),
+        (8,"clock",[("digital-layout","uint","3"),("digital-time-format","string","%a   %b %-d    %H:%M")]),
+    ):
+        path=f"/plugins/plugin-{ident}"
+        if read("xfce4-panel",path)==name:
+            values.extend(("xfce4-panel",path+"/"+item,kind,value) for item,kind,value in items)
+    return values
+def polish(options,force=False):
+    defaults={"/last-window-width":"640","/last-window-height":"480","/last-separator-position":"170"}
+    ignore_bg=set()
+    for c,p,t,v in options:
+        if p.endswith("/background-style") and not force:
+            if read(c,p) not in (None,"0") or read(c,p.replace("background-style","background-rgba")) is not None:
+                ignore_bg.add(p.rsplit("/",1)[0])
+    for c,p,t,v in options:
+        if p.rsplit("/",1)[0] in ignore_bg:continue
+        current=read(c,p)
+        if current is None or current==defaults.get(p) or (force and c!="thunar"):write(c,p,t,v)
+def setdpi(n):
+    run("xrandr","--dpi",str(n))
+    run("xrdb","-merge",input=f"Xft.dpi: {n}\nXcursor.size: {round(n/4)}\n")
+def start():
+    for _ in range(40):
+        if read("xfce4-panel","/panels/panel-1/size") is not None and read("xfwm4","/general/theme") is not None:break
+        time.sleep(.25)
+def apply(options):
+    for vals in options:write(*vals)
+def snapshot(path,options):
+    if path.exists():return
+    before=[(c,p,t,read(c,p)) for c,p,t,_ in options]
+    tmp=path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(before,ensure_ascii=False))
+    os.replace(tmp,path)
+def main(action):
+    actions=("auto","light","dark","stock","larger","standard","restore","status")
+    if action not in actions:raise SystemExit(" | ".join(actions))
+    standard=theme()+sizing(192)+backdrop(False)
+    if action=="status":
+        for c,p,t,v in standard+tools()+shell()+center:print(c,p,read(c,p))
+        return
+    auto=action=="auto"
+    if auto:
+        start()
+        repair_panel()
+        # Make medium-sized prompts open centrally at 175–200% DPI. Respect
+        # custom positions, a restored native theme, and subsequent edits.
+        if not placement.exists():
+            snapshot(placement,center)
+            if (not applied.exists() or read("xfwm4","/general/theme") in ("CǐD-Light","CǐD-Dark")) and \
+               read("xfwm4","/general/placement_mode")=="center" and read("xfwm4","/general/placement_ratio")=="20":
+                apply(center)
+        if scale.is_file():
+            value=scale.read_text().strip()
+            if value in ("168","192"):
+                write("xsettings","/Xft/DPI","int",value)
+                setdpi(int(value))
+        if applied.exists():return
+    first=not original.exists()
+    extra=shell()
+    if action=="restore":
+        if first:raise SystemExit("No saved appearance")
+        allowed={(c,p,t) for c,p,t,v in standard+tools()+extra+center}
+        for path in (placement,v3prefs,upgrade,original):
+            if path.is_file():
+                for c,p,t,v in json.loads(path.read_text()):
+                    if (c,p,t) in allowed:write(c,p,t,v)
+        write("xsettings","/Xft/DPI","int","168")
+        setdpi(168)
+        scale.write_text("168")
+        applied.touch()
+        return
+    snapshot(original,standard)
+    snapshot(upgrade,tools()+backdrop(False))
+    snapshot(v3prefs,extra+sizing(192)+theme())
+    if action in ("standard","larger") or (auto and first):
+        n=168 if action=="standard" else 192
+        if auto:n=int(os.getenv("SELKIES_SCALING_DPI","192"))
+        apply(sizing(n))
+        setdpi(n)
+        if not auto:scale.write_text(str(n))
+    if action in ("light","dark","stock") or auto:
+        chosen=read("xsettings","/Net/ThemeName") or ""
+        dark=action=="dark" or (action in ("auto","stock") and "dark" in chosen.lower())
+        explicit=action in ("light","dark")
+        if explicit or (auto and first):
+            apply(theme(dark))
+            polish(extra,force=explicit)
+        elif auto and chosen in ("Greybird","Greybird-dark"):
+            # Only migrate values that used to ship with CǐD. Do not replace
+            # custom window manager themes, fonts, backgrounds or pane sizes.
+            old=("/Net/ThemeName","/general/theme","/general/title_font")
+            for c,p,t,v in theme(dark):
+                if p in old and read(c,p) in ("Greybird","Greybird-dark","Sans Bold 10"):write(c,p,t,v)
+            dpi=read("xsettings","/Xft/DPI")
+            if dpi in ("168","192"):
+                for c,p,t,v in sizing(int(dpi)):
+                    if p.startswith("/panels/") and read(c,p) in (None,"46","52","56","64"):write(c,p,t,v)
+            polish(extra)
+        if not auto or first or (not v2.exists() and chosen in ("Greybird","Greybird-dark")):
+            apply(backdrop(dark,action=="stock",auto))
+    if auto and not v2.exists():
+        prefs=tools()
+        custom_palette=any(read(c,p) for c,p,_,_ in prefs if p.startswith("/color-"))
+        for c,p,t,v in prefs:
+            if custom_palette and p.startswith("/color-"):continue
+            old=read(c,p)
+            if old is None or (p=="/last-icon-view-zoom-level" and old=="THUNAR_ZOOM_LEVEL_100_PERCENT"):
+                write(c,p,t,v)
+    if auto:
+        v2.touch()
+        applied.touch()
+if __name__=="__main__":main(sys.argv[1] if len(sys.argv)>1 else "status")

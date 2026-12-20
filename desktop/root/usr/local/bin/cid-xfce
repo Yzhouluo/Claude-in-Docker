@@ -1,0 +1,23 @@
+#!/bin/sh
+unset LD_LIBRARY_PATH
+# Configuration belongs to the streaming service. Avoid passing its
+# environment into the Xfce app tree or new D-Bus-activated applications.
+for name in $(env | sed -n 's/^\(SELKIES_[A-Z0-9_]*\)=.*/\1/p'); do unset "$name"; done
+unset CID_RELAY_SAFE
+export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce DESKTOP_SESSION=xfce
+export GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
+export PATH="$HOME/.local/bin:$PATH"
+export BROWSER=/usr/bin/google-chrome-stable
+export DISABLE_AUTOUPDATER=1
+export SHELL=/bin/bash
+dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP GTK_IM_MODULE QT_IM_MODULE XMODIFIERS || true
+xdg-user-dirs-update
+# Install or upgrade only known launchers, then hand the desktop to Xfce.
+/usr/local/bin/cid-session-setup || echo "Could not complete native desktop setup" >&2
+if [ "$(xdg-settings get default-web-browser)" = 'debian-sensible-browser.desktop' ]; then
+    xdg-settings set default-web-browser google-chrome.desktop || true
+fi
+/usr/local/bin/cid-clipboard >/tmp/cid-clipboard.log 2>&1 &
+fcitx5 -d --disable wayland,waylandim >/tmp/cid-ime.log 2>&1 || true
+cd "$HOME"
+exec startxfce4
