@@ -97,7 +97,7 @@ if "relay_target" in globals():
     domain, address = relay_target
     if dns(host=domain) != [3,0]:
         raise SystemExit("Relay DNS policy failure")
-    for port in (443,14443,17444):
+    for port in (80,443,14443,17444):
         try:
             tcp(address,port)
         except OSError:

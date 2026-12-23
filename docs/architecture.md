@@ -52,7 +52,7 @@ Chrome / Claude / Claude Code                   │ HTTPS + WSS，14443
 
 `cid_home_*` 和 `cid_workspace_*` 是带所有权标签的外部 Docker 卷，实际名称以 `.env` 为准。程序在受控停机后比较发行镜像和桌面系统，将包、配置及其他受支持的改动保存为增量。重建个人镜像时从已核对的原始镜像派生，运行参数和挂载由 Compose 管理。主目录和工作区分别归档，不放入 personal 镜像。可用 `cid.cmd system status` 查看恢复点，`cid.cmd doctor` 查看卷。
 
-1.5 的 `local/system` 不挂入桌面。大文件用逐块认证加密，密钥和记录受当前 Windows 账户 DPAPI 保护。切换前先在离线桌面、独立数据副本和临时身份上验证恢复。更新需要 APT 时使用独立的 net 临时容器。恢复历史数据时创建新卷，保留旧卷。详见 [系统与备份](persistence-plan.md)。
+1.5 的 `local/system` 不挂入桌面。大文件用逐块认证加密，密钥和记录受当前 Windows 账户 DPAPI 保护。切换前先在离线桌面、独立数据副本和临时身份上验证恢复。更新需要 APT 时使用独立的 net 临时容器。恢复历史数据时创建新卷，保留旧卷。详见 [更新与备份](persistence-plan.md)。
 
 旧版 `local/backups` 中的 gzip 归档仍可能以未加密形式保存。向导为 `local/` 私有目录限制访问，仅向当前用户、SYSTEM 和管理员授权。请把安装目录放在其他普通用户无法写入的位置。Windows 管理员、Docker 管理权限、WSL 主机和可修改工程脚本的人均在信任边界内。建议使用磁盘加密并单独保管离线备份。手动删除容器可能丢失最后一个恢复点之后的改动。
 

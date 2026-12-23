@@ -15,8 +15,8 @@ using System.Security.Principal;
 using System.Security.AccessControl;
 [assembly:AssemblyTitle("CǐD 安装向导")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
-[assembly:AssemblyVersion("1.8.0.0")]
-[assembly:AssemblyFileVersion("1.8.0.0")]
+[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyFileVersion("1.9.0.0")]
 namespace ClaudeInDocker {
 sealed class Setup : Form {
   static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
@@ -27,6 +27,9 @@ sealed class Setup : Form {
   readonly bool pending=File.Exists(FileAt(@"local\setup.pending"));
   readonly TextBox node=new TextBox(), pin=new TextBox();
   readonly CheckBox resolve=new CheckBox(),cpu=new CheckBox(),quad=new CheckBox(),mirror=new CheckBox();
+  readonly Panel access=new Panel();
+  readonly CheckBox remote=new CheckBox();
+  readonly TextBox domain=new TextBox(),address=new TextBox();
   readonly Panel entry=new Panel(),tracker=new Panel();
   readonly Button action=new Button(),file=new Button(),aux=new Button();
   readonly Label heading=new Label(),sub=new Label(),detail=new Label(),stepTitle=new Label(),hint=new Label();
@@ -72,7 +75,8 @@ sealed class Setup : Form {
     FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;ClientSize=new Size(704,565);
     AutoScaleMode=AutoScaleMode.None;
     var logo=Add(this,new PictureBox(),33,25,52,52,"");
-    logo.Image=Image.FromFile(FileAt(@"assets\cid-256.png"));logo.SizeMode=PictureBoxSizeMode.Zoom;
+    if(File.Exists(FileAt(@"assets\cid-256.png")))logo.Image=Image.FromFile(FileAt(@"assets\cid-256.png"));
+    logo.SizeMode=PictureBoxSizeMode.Zoom;
     Caption(this,99,21,460,32,"Claude-in-Docker",23,true);
     Caption(this,100,54,450,22,"CǐD    /    Windows 本机安装",13);
     var link=new LinkLabel();link.LinkColor=Blue;link.LinkBehavior=LinkBehavior.HoverUnderline;
@@ -80,7 +84,7 @@ sealed class Setup : Form {
     Add(this,link,529,33,140,30,"安装帮助");
     var bar=Add(this,new Panel(),0,95,704,1,"");bar.BackColor=Color.FromArgb(223,230,238);
     Caption(this,34,111,640,34,"配置专用节点",22,true,heading);
-    Caption(this,35,147,640,27,"仅开放本机入口。公网中转和 Windows SSH 需要单独启用。",14,false,sub);
+    Caption(this,35,147,640,27,"第 1 步，共 2 步。下一步可选择公网转发。",14,false,sub);
     Add(this,entry,34,184,636,282,"");
     Caption(entry,0,0,445,27,"节点链接或单节点 JSON",15,true);
     Box(entry,node,1,34,507);node.UseSystemPasswordChar=true;node.MaxLength=8192;
@@ -113,10 +117,23 @@ sealed class Setup : Form {
     Caption(tracker,20,112,592,66,"",14,false,detail);
     Caption(tracker,20,186,592,74,"",14,false,hint);
     tracker.Visible=false;
+    Add(this,access,34,184,636,282,"");
+    access.Visible=false;
+    Option(access,remote,0,0,610,"配置公网转发（可选）");
+    Caption(access,0,48,628,26,"默认仅本机访问。稍后也可在桌面设置中配置。",14);
+    Caption(access,0,91,320,27,"访问域名",15,true);
+    Caption(access,360,91,262,27,"中转 VPS 公网 IPv4",15,true);
+    Box(access,domain,1,125,336);Box(access,address,360,125,266);
+    domain.MaxLength=253;address.MaxLength=15;
+    domain.Enabled=address.Enabled=false;
+    remote.CheckedChanged+=delegate{domain.Enabled=address.Enabled=remote.Checked;};
+    Caption(access,0,188,630,32,"同 IP 时，节点请避开 80、443、14443、17444 端口。",14);
+    Caption(access,0,228,630,36,"安装后在「桌面 → 公网转发设置」完成配对，再开启转发。",14);
     var footer=Add(this,new Panel(),0,480,704,85,"");footer.BackColor=Color.FromArgb(247,249,252);
-    Btn(footer,action,504,20,166,44,"开始安装",true);
+    Btn(footer,action,504,20,166,44,"下一步",true);
     Btn(footer,aux,34,20,176,44,"Docker 安装说明");
     aux.Click+=delegate{
+      if(access.Visible){AccessStep(false);return;}
       if(done)Close();
       else if(error==40)Open("https://developer.microsoft.com/microsoft-edge/webview2/");
       else if(error==50)Open(FileAt(@"local\logs"));
@@ -124,6 +141,7 @@ sealed class Setup : Form {
     };
     action.Click+=async delegate{
        if(done){Open(FileAt(@"dist\windows\CǐD.exe"));Close();return;}
+       if(!working&&entry.Visible&&!installed){AccessStep(true);return;}
        if(!working)await BeginSetup();
     };
     ticker.Tick+=delegate{ShowElapsed();};
@@ -144,6 +162,13 @@ sealed class Setup : Form {
         button.Font=new Font(old.FontFamily,old.Size*scale,old.Style,old.Unit);
         ScaleFonts(button,scale);
     }
+  }
+  void AccessStep(bool next){
+    entry.Visible=!next;access.Visible=next;
+    heading.Text=next?"选择访问方式":"配置专用节点";
+    sub.Text=next?"第 2 步，共 2 步":"第 1 步，共 2 步";
+    aux.Text=next?"上一步":"Docker 安装说明";
+    action.Text=next?"开始安装":"下一步";
   }
   void Existing(){
     heading.Text=pending?"继续上次安装":"打开本机控制台";
@@ -209,7 +234,7 @@ sealed class Setup : Form {
     heading.Text="安装尚未完成";sub.Text="请按提示调整后重试。不会自动关闭其他项目。";
     action.Text="重试";aux.Text=code==40?"WebView2 官网":code==50?"查看构建日志":"Docker 安装说明";
     if(code==20 && !installed){
-       tracker.Visible=false;entry.Visible=true;
+       tracker.Visible=false;AccessStep(false);
        Warn(lastError??"请检查节点信息和固定地址。");
     }else{
        stepTitle.Text="需要检查安装环境";
@@ -235,6 +260,14 @@ sealed class Setup : Form {
     }
     string args=(resolve.Checked?" -Resolve":pin.Text.Length>0?" -NodeIP "+pin.Text:"")+
        (cpu.Checked?" -Cpu":"")+(mirror.Checked?" -Mirror ustc":"")+(quad.Checked?" -BackupDNS Quad9":"");
+    if(remote.Checked&&!installed){
+      string d=domain.Text.Trim().ToLowerInvariant(),a=address.Text.Trim();
+      if(!Regex.IsMatch(d,@"\A[a-z0-9][a-z0-9.-]*\.[a-z]{2,63}\z")||!Regex.IsMatch(a,@"\A[0-9]{1,3}(\.[0-9]{1,3}){3}\z")){
+        Warn("请检查域名和 IPv4 地址。");return;
+      }
+      args+=" -RelayDomain "+d+" -RelayIP "+a;
+    }
+    access.Visible=false;
     working=true;action.Enabled=false;aux.Enabled=false;lastError=null;UseWaitCursor=true;
     action.Text="正在准备…";
     started=DateTime.UtcNow;elapsed.Restart();ticker.Start();Progress(0,"准备 PowerShell 运行环境");
@@ -314,7 +347,8 @@ sealed class Setup : Form {
         if(test){
           Directory.CreateDirectory(FileAt(@"local\qa"));
           w.ShowInTaskbar=false;w.Opacity=0;w.Show();Application.DoEvents();
-          foreach(var view in new[]{"setup","progress","ready"}){
+          foreach(var view in new[]{"setup","access","progress","ready"}){
+            if(view=="access")w.AccessStep(true);else w.access.Visible=false;
             if(view=="progress"){w.working=true;w.action.Text="正在准备…";w.action.Enabled=w.aux.Enabled=false;w.started=DateTime.UtcNow;w.elapsed.Start();w.Progress(4,"构建桌面输入、认证和 Windows 组件");}
             if(view=="ready")w.Finish(0);
             w.Refresh();Application.DoEvents();

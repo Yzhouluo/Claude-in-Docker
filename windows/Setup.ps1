@@ -2,7 +2,7 @@
 # A setup session never takes over an existing Docker project. Only local mode
 # is provisioned. Remote service installation and SSH pairing are separate.
 [CmdletBinding()]
-param([switch]$Wizard,[switch]$CheckOnly,[switch]$Cpu,[switch]$Resolve,
+param([string]$RelayDomain,[string]$RelayIP,[switch]$Wizard,[switch]$CheckOnly,[switch]$Cpu,[switch]$Resolve,
       [string]$NodeFile,[string]$NodeIP,[ValidateSet('Cloudflare','Quad9')][string]$BackupDNS='Cloudflare',
       [ValidateSet('default','ustc')][string]$Mirror='default',[switch]$Lab)
 $ErrorActionPreference='Stop'
@@ -99,10 +99,15 @@ try{
        if(!$NodeIP -and (Test-CidIPv4 $ob.server)){$NodeIP=$ob.server}
        if(!$NodeIP -and $Resolve){$NodeIP=Resolve-CidPin $ob.server}
        if($NodeIP -cne 'host.docker.internal' -and !(Test-CidIPv4 $NodeIP)){Fail 20 '需要节点的公网 IPv4。可选择加密解析或手动输入。'}
+       $nodePort=$ob.server_port
        $entry=ConvertTo-SecureString -String $raw -AsPlainText -Force
        $raw=$null;$ob=$null
        if(!(Test-Path .env)){
           $template=[IO.File]::ReadAllText("$root\.env.example")
+          if($RelayDomain -or $RelayIP){
+              try{$template=Set-CidRelayValues $template $RelayDomain $RelayIP $NodeIP $nodePort}
+              catch{Fail 20 '请检查公网域名和中转 IPv4。同 IP 时请避开转发端口。'}
+          }
           if($Mirror -eq 'ustc'){$template=$template.Replace('https://deb.debian.org','https://mirrors.ustc.edu.cn')}
           $marker=if($Cpu){'new-cpu'}else{'new'}
           Write-CidAtomic $pending $marker

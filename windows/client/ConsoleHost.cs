@@ -28,7 +28,7 @@ namespace ClaudeInDocker {
       readonly Panel rail=new Panel{BackColor=Color.White,AutoScroll=true};
       readonly Panel viewport=new Panel{BackColor=Paper,AutoScroll=true};
       readonly string[] routes={"home","nodes","credentials","maintenance","backups"};
-      readonly string[] labels={"桌面与启停","网络与代理","密码与验证器","维护与更新","系统与备份"};
+      readonly string[] labels={"桌面","网络代理","密码与验证器","系统维护","更新与备份"};
       readonly string[] symbols={"\uE7F4","\uE774","\uE72E","\uE895","\uE8B7"};
       readonly List<Button> tabs=new List<Button>();
       readonly Label brand=new Label{Text="CǐD",ForeColor=Ink,TextAlign=ContentAlignment.MiddleLeft};
@@ -101,6 +101,10 @@ namespace ClaudeInDocker {
                 bitmap.Save(System.IO.Path.Combine(Root,@"local\qa\console-host.png"),System.Drawing.Imaging.ImageFormat.Png);
               }
               var original=current;
+              controller.RelayPage(true);
+              if(previous!=original)throw new InvalidOperationException("relay");
+              AuditLayout(current,"host-forward");
+              Back();
               var decision=Question("操作确认","请确认。");
               if(previous!=original||decision.IsCompleted)throw new InvalidOperationException("confirm");
               Back();
@@ -129,7 +133,7 @@ namespace ClaudeInDocker {
         hint.Text="请等待操作完成";hint.ForeColor=Caution;return false;
       }
       protected override bool ProcessCmdKey(ref Message msg,Keys key){
-        if(key==Keys.Escape&&previous!=null){Back();return true;}
+        if(key==Keys.Escape&&previous!=null){if(Ready())Back();return true;}
         return base.ProcessCmdKey(ref msg,key);
       }
       protected override void OnLoad(EventArgs e){
@@ -192,7 +196,8 @@ namespace ClaudeInDocker {
         base.WndProc(ref m);
         if(m.Msg==0x02E0&&IsHandleCreated&&!IsDisposed)BeginInvoke((Action)(()=>LayoutShell(true)));
       }
-      internal void Navigate(string route){
+      internal void Navigate(string route){Navigate(route,false);}
+      internal void Navigate(string route,bool checkUpdates){
         if(!Array.Exists(routes,v=>v==route)||!Ready())return;
         if(previous!=null)Back();
         if(route==selected)return;
@@ -202,7 +207,7 @@ namespace ClaudeInDocker {
           case "nodes":NodeManager(this,demo);break;
           case "credentials":AccessCard(demo);break;
           case "backups":controller.Backups(this,demo);break;
-          case "maintenance":controller.Maintenance(demo);break;
+          case "maintenance":controller.Maintenance(demo,false,checkUpdates);break;
           default:controller.Dashboard(true,demo,demo);break;
         }
       }

@@ -12,7 +12,7 @@ Linux 用户及主组均为 `cid`，UID/GID 仍是 1000。`/home/cid` 是主目�
 | `/workspace/Transfer` | 手动双向交换文件，所有会话共用 |
 | `/workspace/code` | 仅 hostrun 模式映射 Windows 的 `C:\CIDWork\code`，映射期间不在工作区卷的备份内 |
 
-日常用户级软件可装入 `~/.local`，Python 项目建议在工作区创建虚拟环境。启用 sudo 后可直接安装系统级软件。用 [CǐD 系统与备份](../docs/persistence-plan.md) 重建桌面或迁移新版。要将软件放入默认基础镜像，可在 Windows 运行 `cid.cmd apps add 包名`。
+日常用户级软件可装入 `~/.local`，Python 项目建议在工作区创建虚拟环境。启用 sudo 后可直接安装系统级软件。用 [CǐD 更新与备份](../docs/persistence-plan.md) 重建桌面或迁移新版。要将软件放入默认基础镜像，可在 Windows 运行 `cid.cmd apps add 包名`。
 
 ## 外观和操作
 

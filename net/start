@@ -18,7 +18,9 @@ case "$ip4" in ''|*[!0-9.]*|0.*|127.*|10.*|192.168.*|169.254.*|172.1[6-9].*|172.
 fi
 case "$port" in ''|*[!0-9]*) fail port ;; esac
 [ "$port" -ge 1 ] && [ "$port" -le 65535 ] || fail port
-[ "$ip4" != "${CID_RELAY_ADDRESS:-}" ] || fail relay-conflict
+if [ "$ip4" = "${CID_RELAY_ADDRESS:-}" ]; then
+  case "$port" in 0*|80|443|14443|17444) fail relay-port-conflict ;; esac
+fi
 ip route get "$ip4" | grep -q 'dev eth0' || fail route
 if [ -n "${CID_RELAY_ADDRESS:-}" ]; then
   case "$CID_RELAY_ADDRESS" in *[!0-9.]*) fail relay ;; esac

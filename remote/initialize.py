@@ -41,8 +41,9 @@ def settings(root):
     return domain,str(addr)
 
 def verify_node(domain,addr):
-    if (credentials/"node.pin").read_text(encoding="ascii").splitlines()[0]==addr:
-        raise ValueError("Node and relay cannot share an address")
+    ip, port = (credentials/"node.pin").read_text(encoding="ascii").splitlines()[:2]
+    if ip == addr and int(port) in (80, 443, 14443, 17444):
+        raise ValueError("Node port conflicts with relay")
     config=json.loads((credentials/"node.json").read_text(encoding="utf-8-sig"))
     if not (any(r.get("action")=="predefined" and r.get("rcode")=="NXDOMAIN" and
                 domain in r.get("domain_suffix",[]) for r in config["dns"]["rules"])

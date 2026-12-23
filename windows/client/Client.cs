@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.8.0.0")]
-[assembly:AssemblyFileVersion("1.8.0.0")]
+[assembly:AssemblyVersion("1.9.0.0")]
+[assembly:AssemblyFileVersion("1.9.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {
@@ -128,7 +128,7 @@ namespace ClaudeInDocker {
       Native.AppendMenu(m,0,(UIntPtr)MenuReconnect,"重新连接");
 #if !CID_LAB
       Native.AppendMenu(m,0,(UIntPtr)MenuAccess,"密码与验证器…");
-      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"维护与更新…");
+      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"系统维护…");
 #endif
       Native.AppendMenu(m,0,(UIntPtr)MenuLogout,"退出登录\tCtrl+Alt+Shift+L");
     }

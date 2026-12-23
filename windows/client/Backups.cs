@@ -85,7 +85,7 @@ namespace ClaudeInDocker {
             note="配置冲突，未切换。"+(path.Success?"请检查 "+path.Groups[1].Value:"请核对系统配置。");
           }else if(log.Contains("unavailable/local packages")||log.Contains("no trusted APT"))note="当前软件源无法提供所需版本，已保留原环境。请核对本地 deb 和版本锁定。";
           else if(log.Contains("apt-get failed"))note="无法从受信任的软件源恢复安装。请检查专用节点和软件源，原环境已保留。";
-          else if(log.Contains("candidate"))note="请先在「检查与更新」中准备更新。";
+          else if(log.Contains("candidate"))note="请先在「系统维护」中准备更新。";
           else if(log.Contains("archive")||log.Contains("authentication tag"))note="备份未通过检查，请选择其他恢复点。";
           else if(log.Contains("operation.lock"))note="其他操作正在进行，请稍后重试。";
           throw new InvalidOperationException(note);
@@ -122,9 +122,11 @@ namespace ClaudeInDocker {
     }
     bool Backups(Form owner,bool preview=false,bool livePreview=false){
       var f=new ConsoleForm();{
-        StyleDialog(f,"系统与备份",700,554);
-        LabelAt(f,"系统与备份",24,13,440,38,16,Ink,true);
+        StyleDialog(f,"更新与备份",700,554);
+        LabelAt(f,"更新与备份",24,13,300,38,16,Ink,true);
         LabelAt(f,"软件、配置和个人文件由当前 Windows 账户加密备份。",25,54,523,26,9.2f,Quiet);
+        var apps=ActionAt(f,"检查应用更新",383,15,160);
+        apps.Click+=delegate{if(host!=null)host.Navigate("maintenance",true);};
         var refresh=ActionAt(f,"刷新",557,15,119);
         var metrics=new Label[3];
         for(int i=0;i<3;i++){
@@ -199,7 +201,7 @@ namespace ClaudeInDocker {
               verb=="recover"?"检查上次中断的位置，完成恢复或回退到原版本。":
               verb=="preview"?"将备份桌面，在副本上试用新版，再返回原版本。":
                 "创建一份固定的系统和数据备份，验证后恢复原先的运行状态。";
-            if(!await Ask("系统与备份",message+"\n\n这会关闭桌面应用，并中断远程连接。已保存工作并继续吗？"))return;
+            if(!await Ask("更新与备份",message+"\n\n这会关闭桌面应用，并中断远程连接。已保存工作并继续吗？"))return;
           }
           working=true;mutating=verb!="status";unavailable=false;enable();
           info.Text=verb=="status"?"正在读取本机数据…":interrupts||verb=="verify"?"正在验证，请保持 Docker Desktop 运行。":"正在更新固定状态…";

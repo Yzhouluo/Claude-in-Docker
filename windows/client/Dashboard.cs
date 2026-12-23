@@ -82,8 +82,8 @@ namespace ClaudeInDocker {
       StyleAction(b,primary);
       f.Controls.Add(b);return b;
     }
-    static async Task<string[]> InvokeControl(string op){
-      var p=new ProcessStartInfo(Shell(),"-NoProfile -NonInteractive -NoLogo -File \""+Path.Combine(Root,@"windows\Console.ps1")+"\" -Action "+op);
+    static async Task<string[]> InvokeControl(string op,string file=null){
+      var p=new ProcessStartInfo(Shell(),"-NoProfile -NonInteractive -NoLogo -File \""+Path.Combine(Root,file??@"windows\Console.ps1")+"\" "+(file==null?"-Action ":"")+op);
       p.WorkingDirectory=Root;p.UseShellExecute=false;p.CreateNoWindow=true;
       p.RedirectStandardOutput=p.RedirectStandardError=true;
       p.StandardOutputEncoding=p.StandardErrorEncoding=Encoding.UTF8;
@@ -91,6 +91,7 @@ namespace ClaudeInDocker {
         var output=job.StandardOutput.ReadToEndAsync();var errors=job.StandardError.ReadToEndAsync();
         await Task.WhenAll(output,errors);job.WaitForExit();
         var lines=output.Result.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
+        if(job.ExitCode==0&&file!=null)return output.Result.Trim().Split('|');
         if(job.ExitCode!=0||lines.Length!=4)throw new InvalidOperationException();
         return lines;
       }
@@ -103,7 +104,7 @@ namespace ClaudeInDocker {
         StyleDialog(f,"本机控制台",616,496);
         f.MinimizeBox=standalone;
         var ink=Ink;var muted=Quiet;var blue=Accent;
-        LabelAt(f,"桌面与启停",24,8,270,37,16,ink,true);
+        LabelAt(f,"桌面",24,8,270,37,16,ink,true);
         var mode=LabelAt(f,"本机控制台",25,47,274,24,9,muted);
         var browser=ActionAt(f,"浏览器打开",306,23,138);
         browser.Name="OpenBrowser";
@@ -130,7 +131,9 @@ namespace ClaudeInDocker {
         var winV=new CheckBox{Text="将文字和图片加入 Win+V 历史",Checked=IncludeHistory,
           Left=16,Top=39,Width=302,Height=32,ForeColor=ink,Cursor=Cursors.Hand};
         preferences.Controls.Add(winV);
-        LabelAt(preferences,"仅保存在本机，不上传到云端",322,39,232,32,8.6f,muted).TextAlign=ContentAlignment.MiddleRight;
+        var relay=ActionAt(preferences,"公网转发设置",385,38,167);
+        relay.Height=34;
+
         bool savingHistory=false;
         winV.CheckedChanged+=delegate{
           if(preview||savingHistory)return;
@@ -141,7 +144,7 @@ namespace ClaudeInDocker {
           ForeColor=ink,Cursor=Cursors.Hand,UseVisualStyleBackColor=true,TabIndex=0};
         winV.TabIndex=1;
         preferences.Controls.Add(keep);
-        var trayHint=LabelAt(preferences,"",322,7,232,32,8.6f,muted);
+        var trayHint=LabelAt(preferences,"",322,2,232,28,8.6f,muted);
         trayHint.TextAlign=ContentAlignment.MiddleRight;
         Action trayText=delegate{trayHint.Text=keep.Checked?"双击托盘图标打开控制台":"关闭所有窗口后退出客户端";};
         bool reverting=false;
@@ -159,7 +162,7 @@ namespace ClaudeInDocker {
         Action actions=delegate{
           start.Enabled=!working&&!ready;
           stop.Enabled=restart.Enabled=!working&&known&&!stopped;
-          refresh.Enabled=ring.Enabled=!working;
+          refresh.Enabled=ring.Enabled=relay.Enabled=!working;
           connect.Enabled=!changing;
           browser.Enabled=!working&&(ready||stopped);
           nodes.Enabled=!changing;
@@ -253,6 +256,17 @@ namespace ClaudeInDocker {
         };
         f.ResumeLayout(true);trayText();
         if(preview&&host==null){f.ShowInTaskbar=false;f.Opacity=0;}
+        relay.Click+=delegate{
+          if(!f.CanLeave())return;
+          EventHandler restore=null;
+          restore=async delegate{
+            if(!f.Visible||f.IsDisposed)return;
+            f.VisibleChanged-=restore;
+            if(!preview&&!demo)await run("status");
+          };
+          f.VisibleChanged+=restore;
+          RelayPage(preview||demo);
+        };
         Present(f);
       }
     }

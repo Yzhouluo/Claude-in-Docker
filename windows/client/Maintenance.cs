@@ -101,7 +101,7 @@ namespace ClaudeInDocker {
       else if(log.Contains("SSH revocation"))tip="已开启 Windows 协同。请先关闭 SSH 协同再检查。";
       else if(log.Contains("Insufficient disk"))tip="磁盘空间不足，请清理 Docker 数据盘后重试。";
       else if(log.Contains("dpkg is busy"))tip="Debian 正在安装其他软件。请等待安装结束后重试。";
-      else if(log.Contains("recover"))tip="上次切换中断。请打开「系统与备份」继续恢复。";
+      else if(log.Contains("recover"))tip="上次切换中断。请打开「更新与备份」继续恢复。";
       else if(log.Contains("Switch refused"))tip="新版未通过检查，已恢复原环境。";
       else if(log.Contains("signature")||log.Contains("SHA256")||log.Contains("checksum"))tip="签名或校验值异常，已停止。请核对官方软件源和系统时间。";
       else if(log.Contains("Download failed"))tip="下载失败，请检查网络和构建代理后重试。";
@@ -111,14 +111,14 @@ namespace ClaudeInDocker {
       else if(log.Contains("Relay")||log.Contains("relay"))tip="中转配置或隔离检查未通过。请核对中转设置并重试。";
       return new Report(network?"网络检查未完成":"操作未完成",tip,1);
     }
-    void Maintenance(bool preview=false,bool verify=false){
+    void Maintenance(bool preview=false,bool verify=false,bool checkUpdates=false){
       var f=new ConsoleForm();
       var timer=new Timer{Interval=500};
       var extra=new ContextMenuStrip();
       f.Disposed+=delegate{timer.Dispose();extra.Dispose();};
       {
-        StyleDialog(f,"维护与更新",654,476);
-        LabelAt(f,"维护与更新",24,13,368,39,16,Ink,true);
+        StyleDialog(f,"系统维护",654,476);
+        LabelAt(f,"系统维护",24,13,368,39,16,Ink,true);
         var timestamp=LabelAt(f,"",417,19,212,28,9,Quiet);
         timestamp.TextAlign=ContentAlignment.MiddleRight;
         var versions=ActionAt(f,"检查更新",24,71,199);
@@ -205,6 +205,7 @@ namespace ClaudeInDocker {
             running=false;select(index);
           }
         };
+        if(checkUpdates&&!preview)f.Shown+=async delegate{await execute(0);};
         versions.Click+=async delegate{await execute(0);};
         network.Click+=async delegate{await execute(1);};
         update.Click+=async delegate{await execute(2);};

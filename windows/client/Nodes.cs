@@ -34,8 +34,8 @@ namespace ClaudeInDocker {
     }
     static void NodeManager(Form owner,bool preview=false,int initialMode=2){
       var f=new ConsoleForm();{
-        StyleDialog(f,"网络与代理",620,566);
-        LabelAt(f,"网络与代理",24,11,214,40,16,Ink,true);
+        StyleDialog(f,"网络代理",620,566);
+        LabelAt(f,"网络代理",24,11,214,40,16,Ink,true);
         var state=LabelAt(f,"正在读取…",242,14,354,34,9,Quiet);
         state.TextAlign=ContentAlignment.MiddleRight;
         var saved=Card(f,24,62,572,101);
@@ -137,7 +137,7 @@ namespace ClaudeInDocker {
             if(!f.IsDisposed){
               state.Text=!loaded?"暂时不可用":offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
               state.ForeColor=offline?Green:Caution;
-              if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面与启停」停止桌面，再切换或添加节点。";
+              if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再切换或添加节点。";
               render();
             }
           }
@@ -169,7 +169,7 @@ namespace ClaudeInDocker {
           list.SelectedIndex=0;
           state.Text=offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
           state.ForeColor=offline?Green:Caution;
-          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面与启停」停止桌面，再切换或添加节点。";
+          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再切换或添加节点。";
           if(initialMode==0){alias.Text="本机代理";input.Text="10808";}
           if(initialMode==2){input.Text="example-only";ip.Text="192.0.2.1";}
           f.Shown+=delegate{

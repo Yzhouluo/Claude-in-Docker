@@ -28,6 +28,11 @@ try{
     }
     [IO.File]::WriteAllText($path,$valid)
     if((Get-CidRelayProfile $box.FullName -Required).Address -ne '9.9.9.9'){throw 'Valid fixture refused'}
+    Assert-CidRelayPort 9.9.9.9 9.9.9.9 8443
+    foreach($port in 80,443,14443,17444){
+        Assert-CidRejected {Assert-CidRelayPort 9.9.9.9 9.9.9.9 $port}
+        Assert-CidRelayPort 9.9.9.9 1.1.1.1 $port
+    }
     $env:CID_RELAY_ADDRESS='1.1.1.1'
     Assert-CidRejected {Get-CidRelayProfile $box.FullName -Required}
     'PASS local defaults, strict domain and address validation, duplicate and override rejection'

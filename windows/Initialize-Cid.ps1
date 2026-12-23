@@ -20,7 +20,7 @@ if($original.type -eq 'socks' -and $original.server -ceq 'host.docker.internal')
 }elseif(!(Test-CidIPv4 $NodeIP)){throw 'Supply a trusted public IPv4 address. No bootstrap DNS is sent.'}
 $relay=Get-CidRelayProfile
 $blocked=if($relay){$relay.Domain}else{'relay.cid.invalid'}
-if($relay -and ($NodeIP -eq $relay.Address -or $original.server -eq $relay.Domain)){throw 'Node cannot be the remote relay'}
+if($relay){Assert-CidRelayPort $relay.Address $NodeIP $original.server_port}
 Protect-CidPrivate $dir
 $dest=Join-Path $dir node.json
 if((Test-Path $dest) -and !$UpdateNode){throw 'Node already initialized; use -UpdateNode explicitly'}

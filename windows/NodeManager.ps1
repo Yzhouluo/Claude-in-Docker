@@ -68,7 +68,7 @@ function Invoke-NodeManager($request){
         }
     }else{throw 'Unknown operation'}
     $relay=Get-CidRelayProfile
-    if($relay -and ($ip -eq $relay.Address -or $o.server -eq $relay.Domain)){return @{error='代理节点不能指向公网中转。'}}
+    if($relay){try{Assert-CidRelayPort $relay.Address $ip $o.server_port}catch{return @{error='同 IP 时请避开转发端口 80、443、14443、17444。'}}}
     if($o.server -ceq 'host.docker.internal'){
         if($ip -cne $o.server -or $o.server_port -eq (Get-CidLocalPort)){throw 'Host mismatch'}
         if($edge.Config.Labels.'io.cid.host-socks' -ne '1'){return @{error='请先更新 CǐD，再使用 Windows 代理。'}}

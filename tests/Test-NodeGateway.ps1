@@ -1,5 +1,5 @@
 #requires -Version 7.4
-param([int]$HostPort=0,[switch]$Full,[string]$Image='claude-in-docker/net:node-test')
+param([int]$HostPort=0,[switch]$Full,[switch]$SharedIP,[string]$Image='claude-in-docker/net:node-test')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 . "$root/windows/Tools.ps1"
@@ -24,13 +24,24 @@ try{
         '--mount',"type=bind,source=$dir\node.pin,target=/run/secrets/node_endpoint,readonly",
         '--mount',"type=bind,source=$root\net\resolv.conf,target=/etc/resolv.conf,readonly")
     $relay=Get-CidRelayProfile
-    if($relay){$argsNet+=@('-e',"CID_RELAY_ADDRESS=$($relay.Address)")}
+    if($SharedIP){
+        if($HostPort){throw 'Shared IP requires a dedicated node'}
+        $endpoint=[IO.File]::ReadAllLines("$dir/node.pin")
+        Assert-CidRelayPort $endpoint[0] $endpoint[0] $endpoint[1]
+        $argsNet+=@('-e',"CID_RELAY_ADDRESS=$($endpoint[0])")
+    }elseif($relay){$argsNet+=@('-e',"CID_RELAY_ADDRESS=$($relay.Address)")}
     $id=docker run -d @argsNet $Image
     if($LASTEXITCODE){throw 'Network fixture failed'}
     Start-Sleep 3
     docker exec $id /usr/local/bin/egress-ready
     if($LASTEXITCODE){throw 'Proxied DNS / HTTPS failed'}
     'PASS DNS and HTTPS via gateway'
+    if($SharedIP){
+        $probe="import socket,sys;socket.setdefaulttimeout(3);ip=sys.argv[1];assert all(socket.socket().connect_ex((ip,int(p)))!=0 for p in sys.argv[2:])"
+        docker run --rm --pull never --network "container:$id" --cap-drop ALL --user 1000:1000 --entrypoint python3 claude-in-docker/desktop:local -I -c $probe $endpoint[0] $endpoint[1] 80 443 14443 17444
+        if($LASTEXITCODE){throw 'Direct access to shared address'}
+        'PASS desktop denied both node and relay ports'
+    }
     if($HostPort){
         docker exec -u 1000:1000 $id sh -ec 'host=$(awk ''$2=="host.docker.internal" && $1 ~ /^[0-9]+\./ {print $1;exit}'' /etc/hosts); test -n "$host"; ! nc -w 2 "$host" "$1" </dev/null' sh $HostPort
         if($LASTEXITCODE){throw 'Proxy port exposed'}

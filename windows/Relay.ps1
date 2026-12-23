@@ -20,12 +20,24 @@ function Get-CidRelayProfile([string]$Base=$root,[switch]$Required){
     $domain=[string]$settings.HOST
     $ip=[string]$settings.ADDRESS
     if(!$ip -and !$domain -and !$Required){return}
+    Assert-CidRelayAddress $domain $ip
+    [pscustomobject]@{Domain=$domain;Address=$ip}
+}
+function Assert-CidRelayPort([string]$Address,[string]$NodeIP,[int]$Port){
+    if($Address -eq $NodeIP -and ($Port -notin (1..65535) -or $Port -in 80,443,14443,17444)){throw 'Relay port conflict'}
+}
+function Set-CidRelayValues([string]$Text,[string]$Domain,[string]$Address,[string]$NodeIP,[int]$Port){
+    Assert-CidRelayAddress $Domain $Address
+    Assert-CidRelayPort $Address $NodeIP $Port
+    $clean=$Text -creplace '(?m)^CID_RELAY_(HOST|ADDRESS)=.*\n?', ''
+    return $clean.TrimEnd()+[char]10+"CID_RELAY_HOST=$Domain"+[char]10+"CID_RELAY_ADDRESS=$Address"+[char]10
+}
+function Assert-CidRelayAddress($domain,$ip){
     if(!(Test-CidIPv4 $ip) -or $domain.Length -gt 253 -or
         $domain -cnotmatch '\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z' -or
         $domain -match '(^|\.)(localhost|local|internal|invalid|test|onion|example|example\.(com|net|org))$'){
-        throw 'Set CID_RELAY_HOST and CID_RELAY_ADDRESS together in .env using your actual DNS name and a separate public IPv4'
+        throw 'Set CID_RELAY_HOST and CID_RELAY_ADDRESS together in .env using your actual DNS name and a public IPv4'
     }
-    [pscustomobject]@{Domain=$domain;Address=$ip}
 }
 function Assert-CidRelayPolicy([string]$Base=$root,[switch]$Required){
     $profile=Get-CidRelayProfile $Base -Required:$Required
@@ -33,7 +45,7 @@ function Assert-CidRelayPolicy([string]$Base=$root,[switch]$Required){
     $dir=Join-Path $Base 'local/secrets'
     $node=[IO.File]::ReadAllText("$dir/node.json")|ConvertFrom-Json
     $endpoint=[IO.File]::ReadAllLines("$dir/node.pin")[0]
-    if($endpoint -eq $profile.Address){throw 'Relay and node must be on different addresses'}
+    Assert-CidRelayPort $profile.Address $endpoint $node.outbounds[0].server_port
     $dns=@($node.dns.rules |Where-Object {$_.action -eq 'predefined' -and $_.rcode -eq 'NXDOMAIN' -and $_.domain_suffix -ccontains $profile.Domain})
     $routes=@($node.route.rules |Where-Object {$_.action -eq 'reject' -and $_.domain -ccontains $profile.Domain})
     if(!$dns.Count -or !$routes.Count){throw 'Relay isolation missing. Stop the desktop and run cid.cmd node update with the original node file.'}
