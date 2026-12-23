@@ -6,7 +6,7 @@
 
 [Windows 公网转发](remote/README.md)
 
-**[下载 Windows x64 安装包](https://github.com/Yzhouluo/Claude-in-Docker/releases/latest)**　·　[安装手册](windows/README.md)　·　[更新与备份](docs/persistence-plan.md)　·　[安全边界](SECURITY.md)　·　[English](docs/quickstart-en.md)
+**[下载 Setup.exe（Windows x64）](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe)**　·　[安装手册](windows/README.md)　·　[更新与备份](docs/persistence-plan.md)　·　[安全边界](SECURITY.md)　·　[English](docs/quickstart-en.md)
 
 ![CǐD 的 Debian 桌面与快捷操作窗口](docs/preview/light.png)
 
@@ -18,7 +18,7 @@
 
 1. 准备 Windows x64、使用 WSL 2 Linux 引擎的 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。先确认 Docker 正常运行。显卡可以选用 NVIDIA，也可以选 CPU 模式。
 2. 选择有权使用的 SOCKS5、Shadowsocks、VMess TLS、VLESS TLS / Reality 或 Trojan TLS 节点。专用节点使用固定公网 IPv4，向导可按需加密解析一次。也可使用 Windows 本机 SOCKS5，出口将随宿主机代理变化，可能直连。
-3. 从 [Releases](https://github.com/Yzhouluo/Claude-in-Docker/releases) 下载名称以 `Windows-x64.zip` 结尾的包及 `SHA256SUMS`，按[校验步骤](windows/README.md#验证下载)核对。完整解压到受信任的本机目录，双击 **CID-Setup.exe**。源码包使用 **Setup.cmd**。安装目录需要保留。
+3. 首次安装下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe) 和 [校验文件](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe.sha256)，按[校验步骤](windows/README.md#验证下载)核对后双击运行。需要自选目录可从 [Releases](https://github.com/Yzhouluo/Claude-in-Docker/releases) 下载 Windows ZIP，完整解压后运行 **CID-Setup.exe**。
 4. 在向导中导入节点，选择「下一步」。默认仅本机访问。需要公网转发时填入域名和中转 IPv4，安装后按[配对指南](remote/README.md)启用。首次运行要联网下载第三方软件并在本机构建镜像，请预留足够的时间和磁盘空间。完成后点 **打开控制台**。首次使用时，可先在 **桌面 → 解锁设置** 选择解锁方式，在 **密码与验证器** 查看凭据，再点 **打开桌面** 或 **浏览器打开**。Claude 账号、使用资格和订阅由用户自行准备。
 
 > 新安装仅开放 Windows 回环地址。无需 VPS，无需为 Docker 单独安装 Ubuntu。公开包不附带代理节点、账号、用户镜像或第三方安装包。此项目为独立社区项目，与 Anthropic、Docker 没有官方隶属关系。

@@ -4,6 +4,18 @@
 
 ## 验证下载
 
+**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
+
+~~~powershell
+$expected = ((Get-Content -Raw ./Setup.exe.sha256).Trim() -split '\s+')[0]
+if ((Get-FileHash ./Setup.exe -Algorithm SHA256).Hash -ne $expected) { throw '安装包校验失败' }
+./Setup.exe
+~~~
+
+默认安装到 `%LOCALAPPDATA%\Programs\Claude-in-Docker`。请保留该目录。首次安装仍需准备 Docker Desktop 和 WebView2，并联网下载软件和构建镜像。已有安装请按[原目录升级步骤](#升级整个-cǐd-版本)操作。单文件安装器不会覆盖不同版本或已修改的安装文件。
+
+**ZIP 安装**　适合自选目录。
+
 把 ZIP 和同一版本的 `SHA256SUMS` 放在一个目录。可在 PowerShell 中运行下列命令，输入本次下载的 ZIP 文件名。GitHub 自动生成的 “Source code” 归档使用不同格式，校验文件仅对应项目发布的两个命名 ZIP。
 
 ```powershell
@@ -156,3 +168,13 @@ pwsh -NoProfile -File .\windows\Setup.ps1 -NodeFile $NodeConfig -NodeIP $NodeIPv
 更新 Windows 客户端前先从托盘退出，运行 `.\windows\client\Build-Client.ps1 -Shortcut`。重新生成图标可用 `.\windows\client\Build-Icon.ps1`。开发机在独立 Git 工作树运行 `.\windows\Build-Release.ps1`，会重新生成源码包和 Windows 安装包及其校验文件。压缩包不含镜像、本机凭据、用户资料、私有节点或预装第三方软件包，首次构建仍需联网。
 
 公网接入和 Windows 工作账户需单独配置。首次中转见[中转手册](../remote/README.md)，开发、构建与测试见[开发指南](../CONTRIBUTING.md)。
+
+## 构建单文件安装器
+
+在仓库根目录使用 PowerShell 7.4+，将已核验的 Windows 发布 ZIP 放入 `dist/release/v1.9.0/`，使用原发布包的 SHA-256 构建。
+
+~~~powershell
+./windows/Build-Standalone.ps1 -Version 1.9.0 -Sha256 385fb837194469c32a47dcadd477f2505e3a1c65e3bd27bf2c6d8092ee6ed966
+~~~
+
+产物位于 `dist/standalone/v1.9.0/`。将 Setup.exe 单独复制到空目录，运行 `./Setup.exe --preview` 可在该目录下预览向导，不会启动 Docker 部署。
