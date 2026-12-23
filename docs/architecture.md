@@ -44,9 +44,10 @@ Chrome / Claude / Claude Code                   │ HTTPS + WSS，14443
 |---|---|---|---|---|
 | local | 可用 | 关 | 关 | 无工作目录挂载 |
 | remote | 可用 | 独立密码与第二因子 | 关 | 无工作目录挂载 |
+| combined | 可用 | 密码与第二因子 | 专用工作账户 | 同 hostrun |
 | hostrun | 可用 | 关 | 专用受限账号和临时配对密钥 | 仅 `C:\CIDWork\code` 映射到 `/workspace/code` |
 
-公网模式需检查桌面 UID、capability、网络命名空间、端口、凭据、挂载和 nftables 的 worker 集合。CIDRelay 对每次请求验证后端就绪。Linux 端只有在 `CID_RELAY_SAFE=1` 且没有工作密钥时才接受中转。操作系统账户启用与中转互斥。远程与本机会话各自认证，均只能操作这一个桌面。
+联用模式同时开放公网入口与工作账户，挂载专用代码目录。Windows 检查中转密码、验证器和后端凭据。网关要求 CID_RELAY_SAFE=1，且工作密钥与 CID_SSH_RELAY=1 标志匹配。网络容器仅为协同开放指定宿主机 SSH 端口。
 
 ## 持久性和回退
 

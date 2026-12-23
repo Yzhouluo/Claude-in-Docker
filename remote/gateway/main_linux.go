@@ -28,7 +28,9 @@ func main() {
 		return h
 	}
 	g := &gate{host: localAuthority, origin: "http://" + localAuthority, cookie: "cid_local_v1", password: verifier("local_verify"), expires: 12 * 60 * 60 * 1e9, desktop: http.HandlerFunc(desktopRequest), input: http.HandlerFunc(inputRequest)}
-	if _, err := os.Stat("/run/secrets/worker_key"); !os.IsNotExist(err) || os.Getenv("CID_RELAY_SAFE") != "1" {
+	_, keyErr := os.Stat("/run/secrets/worker_key")
+	shared := os.Getenv("CID_SSH_RELAY") == "1"
+	if os.Getenv("CID_RELAY_SAFE") != "1" || !(os.IsNotExist(keyErr) && !shared || keyErr == nil && shared) {
 		g.backend = ""
 	} else {
 		g.backend = verifier("relay_verify")

@@ -6,7 +6,7 @@
 
 [Windows 公网转发](remote/README.md)
 
-**[下载 Setup.exe（Windows x64）](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe)**　·　[安装手册](windows/README.md)　·　[更新与备份](docs/persistence-plan.md)　·　[安全边界](SECURITY.md)　·　[English](docs/quickstart-en.md)
+**[下载 Setup.exe（Windows x64）](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe)**　·　[安装手册](windows/README.md)　·　[更新与备份](docs/persistence-plan.md)　·　[安全边界](SECURITY.md)　·　[English](docs/quickstart-en.md)
 
 ![CǐD 的 Debian 桌面与快捷操作窗口](docs/preview/light.png)
 
@@ -14,11 +14,11 @@
 
 ## 开始使用
 
-> **v1.9.0** 安装时可选公网转发，桌面页可管理转发。代理节点与中转可共用 IP。首页可以直接用客户端或浏览器打开桌面。新安装按下面步骤操作。已有桌面请先阅读[原目录升级步骤](windows/README.md#升级整个-cǐd-版本)，保留 `.env` 与 `local/`。[查看本版变化](docs/releases/v1.9.0.md)
+> **v1.10.0** 新增独立 SSH 宿主机页面和客户端更新。支持交互式 PowerShell、SFTP 和 SCP。新安装按下面步骤操作。已有桌面请先阅读[原目录升级步骤](windows/README.md#升级整个-cǐd-版本)，保留 `.env` 与 `local/`。[查看本版变化](docs/releases/v1.10.0.md)
 
 1. 准备 Windows x64、使用 WSL 2 Linux 引擎的 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。先确认 Docker 正常运行。显卡可以选用 NVIDIA，也可以选 CPU 模式。
 2. 选择有权使用的 SOCKS5、Shadowsocks、VMess TLS、VLESS TLS / Reality 或 Trojan TLS 节点。专用节点使用固定公网 IPv4，向导可按需加密解析一次。也可使用 Windows 本机 SOCKS5，出口将随宿主机代理变化，可能直连。
-3. 首次安装下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe) 和 [校验文件](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe.sha256)，按[校验步骤](windows/README.md#验证下载)核对后双击运行。需要自选目录可从 [Releases](https://github.com/Yzhouluo/Claude-in-Docker/releases) 下载 Windows ZIP，完整解压后运行 **CID-Setup.exe**。
+3. 首次安装下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe) 和 [校验文件](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe.sha256)，按[校验步骤](windows/README.md#验证下载)核对后双击运行。需要自选目录可从 [Releases](https://github.com/Yzhouluo/Claude-in-Docker/releases) 下载 Windows ZIP，完整解压后运行 **CID-Setup.exe**。
 4. 在向导中导入节点，选择「下一步」。默认仅本机访问。需要公网转发时填入域名和中转 IPv4，安装后按[配对指南](remote/README.md)启用。首次运行要联网下载第三方软件并在本机构建镜像，请预留足够的时间和磁盘空间。完成后点 **打开控制台**。首次使用时，可先在 **桌面 → 解锁设置** 选择解锁方式，在 **密码与验证器** 查看凭据，再点 **打开桌面** 或 **浏览器打开**。Claude 账号、使用资格和订阅由用户自行准备。
 
 > 新安装仅开放 Windows 回环地址。无需 VPS，无需为 Docker 单独安装 Ubuntu。公开包不附带代理节点、账号、用户镜像或第三方安装包。此项目为独立社区项目，与 Anthropic、Docker 没有官方隶属关系。
@@ -32,7 +32,9 @@ CǐD 使用两个容器，分别运行 Debian 桌面和网络网关。
 | `desktop` | Debian 13、Xfce、Selkies、应用和本地认证网关 | `/home/cid` 和 `/workspace` 独立卷，另有受管理的系统恢复点 |
 | `net` | 选定的代理节点、TUN、加密 DNS 和 nftables 防火墙 | 只读挂载私有节点配置，负责 Windows 回环端口映射 |
 
-运行中的服务共享网络命名空间。桌面等待网络就绪，代理故障时阻止直接外连。安装下载与运行时流量的路径不同，详见[网络与 DNS](net/README.md)。可选的 [VPS 中转](remote/README.md)在 Windows 和 VPS 上独立部署，与 [Windows SSH 协同](windows/README.md#windows-ssh-协同)互斥。
+运行中的服务共享网络命名空间。桌面等待网络就绪，代理故障时阻止直接外连。安装下载与运行时流量的路径不同，详见[网络与 DNS](net/README.md)。可选的 [VPS 中转](remote/README.md)在 Windows 和 VPS 上独立部署，配置公网密码和验证器后可同时开启 [Windows SSH 协同](windows/README.md#windows-ssh-协同)。
+
+在 **更新与备份** 中，**客户端更新** 检查 GitHub 正式版，仅替换 Windows 客户端并重启窗口。**桌面应用更新** 管理 Debian 内的应用，应用更新时可能重建桌面。
 
 ## 常用入口
 

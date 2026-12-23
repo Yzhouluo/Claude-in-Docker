@@ -50,7 +50,7 @@ namespace ClaudeInDocker {
         ahead>0?"当前版本较新。为避免降级，已暂停批量更新。":
         updates>0?"更新会自动备份并重启桌面，请先保存工作。":
         "无需安装更新。";
-      return new Report(errors>0?"部分应用未能检查":ahead>0?"请核对版本差异":updates>0?"发现 "+updates+" 项更新":"已是最新版本",
+      return new Report(errors>0?"部分应用未能检查":ahead>0?"请核对版本差异":updates>0?"发现 "+updates+" 项更新":"桌面应用已是最新版本",
         String.Join("\r\n\r\n",lines.ToArray())+"\r\n\r\n"+tip,errors+ahead>0?1:updates>0?3:0,updates>0&&errors+ahead==0);
     }
 
@@ -121,7 +121,7 @@ namespace ClaudeInDocker {
         LabelAt(f,"系统维护",24,13,368,39,16,Ink,true);
         var timestamp=LabelAt(f,"",417,19,212,28,9,Quiet);
         timestamp.TextAlign=ContentAlignment.MiddleRight;
-        var versions=ActionAt(f,"检查更新",24,71,199);
+        var versions=ActionAt(f,"检查桌面应用更新",24,71,199);
         var network=ActionAt(f,"检查网络隔离",235,71,200);
         var more=ActionAt(f,"更多操作  ▾",447,71,182);
         var result=Card(f,24,125,606,270);
@@ -135,7 +135,7 @@ namespace ClaudeInDocker {
           body.MaximumSize=new Size(Math.Max(1,reportArea.Width-SystemInformation.VerticalScrollBarWidth-2),0);
         };
         var note=LabelAt(f,"检查不会安装软件或关闭桌面。",24,407,424,49,9,Quiet);
-        var update=ActionAt(f,"立即更新",462,411,167,true);
+        var update=ActionAt(f,"更新桌面应用",462,411,167,true);
         f.ResumeLayout(true);
         Action<Report> show=delegate(Report r){
           heading.Text=r.title;
@@ -144,7 +144,7 @@ namespace ClaudeInDocker {
           reportArea.AutoScrollPosition=Point.Empty;
           body.Text=r.body;update.Visible=r.update;
         };
-        show(new Report("选择检查项目","应用更新\r\n查看 Claude Desktop、Claude Code 和 Chrome 的新版本。\r\n\r\n网络隔离\r\n检查网络出口、域名解析和公网中转。",3));
+        show(new Report("选择检查项目","桌面应用更新\r\n查看 Claude Desktop、Claude Code 和 Chrome 的新版本。\r\n\r\n网络隔离\r\n检查网络出口、域名解析和公网中转。",3));
         bool running=false;
         Action<int> select=delegate(int index){
           var controls=new[]{versions,network,more};
@@ -192,10 +192,10 @@ namespace ClaudeInDocker {
               if(index==1)show(NetworkReport(job.ExitCode==0,log));
               else if(job.ExitCode!=0)show(Problem(log));
               else if(index==0)show(Versions(output.ToString()));
-              else if(index==2&&log.Contains("CID_ALREADY_CURRENT"))show(new Report("已是最新版本","已重新核对，无需安装或重启。"));
+              else if(index==2&&log.Contains("CID_ALREADY_CURRENT"))show(new Report("桌面应用已是最新版本","已重新核对，无需安装或重启。"));
               else if(apply){
                 if(index==2&&!log.Contains("CID_UPDATED"))throw new InvalidDataException();
-                show(new Report("更新完成","桌面已重启，正在恢复连接。"));f.Tag=true;if(session!=null)session.DesktopChanged(false);
+                show(new Report("桌面应用已更新","桌面已重启，正在恢复连接。"));f.Tag=true;if(session!=null)session.DesktopChanged(false);
               }else show(new Report("更新已准备好","请先保存工作，再选择「更多操作 → 安装已准备的更新」。"));
             }
           }catch{show(Problem("",index==1));}

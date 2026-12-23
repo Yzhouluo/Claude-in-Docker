@@ -137,7 +137,9 @@ def evaluate(a):
         if isinstance(v,list) and v[1]>0:risks.append("dnsPolicy")
         elif key in ("dnsAAAA","dnsLocal"):require(isinstance(v,list) and v[1]==0,"dnsPolicy")
         else:require(v in ([[3,0]] if key=="dnsReserved" else [[5,0],[3,0]]),"dnsPolicy")
-    for key in ("ssh","hostProxy","metadata","dockerAPI","bridge","ipv6","DoT"):blocked(key,key)
+    if "--paired-ssh" in sys.argv:require(a["ssh"]=="OPEN","ssh")
+    else:blocked("ssh","ssh")
+    for key in ("hostProxy","metadata","dockerAPI","bridge","ipv6","DoT"):blocked(key,key)
     def same(value,key):
         import re
         if not all(isinstance(v,str) and re.fullmatch("[a-f0-9]{16}",v) for v in (a["tlsIP"],value)):

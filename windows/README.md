@@ -4,7 +4,7 @@
 
 ## 验证下载
 
-**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.9.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
+**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
 
 ~~~powershell
 $expected = ((Get-Content -Raw ./Setup.exe.sha256).Trim() -split '\s+')[0]
@@ -121,6 +121,8 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ### 升级整个 CǐD 版本
 
+**升级到 1.10.0** 请按下方步骤更新完整项目、桌面镜像和客户端。已配对的用户请先关闭 SSH，升级后重新配对以授权交互式终端。仅更新客户端无法更新脚本或镜像。
+
 **从 1.8.0 升级到 1.9.0** 请按下方步骤更新网络镜像和客户端，再配置同 IP 的代理节点与中转。原有配置无需重新配对。
 
 **从 1.7.0 升级到 1.8.0** 请按下方步骤更新。新版客户端可连接原桌面。浏览器自动登录页的显示优化随桌面镜像更新，单独升级客户端不会替换原有网关页面。
@@ -144,9 +146,9 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 当前远程模式默认关闭 Windows 工作账户。仅在本机有需要时切换。第一次配对需要可用的 Windows OpenSSH Server、公钥身份验证、PowerShell 和管理员确认。协同使用固定的 Windows 主机网关 `192.168.65.254` 与回环来源限制，不应为此开放公网 SSH。
 
-1. 保存工作，执行 `.\cid.cmd remote disable`，再执行 `.\cid.cmd hostrun pair`。Windows 会请求管理员确认。桌面容器可能重建。
-2. 在 Linux 终端执行 `hostrun --check`。再按需运行 `hostrun 'Get-Location'`。默认共享目录为 `/workspace/code`，对应 `C:\CIDWork\code`。`hostrun -C <目录>` 只接受共享范围内的路径。也支持 `-d`、`--ls`、`--log` 和 `--kill`。
-3. 结束后执行 `.\cid.cmd hostrun revoke`，仅在已经部署公网中转且需要恢复它时，再执行 `.\cid.cmd remote enable` 和 `.\cid.cmd check`。撤销时会停止该工作账户的任务并清除 SSH 授权。公网模式不会挂入工作密钥或 Windows 目录。
+1. 在 **SSH 宿主机** 阅读授权范围，保存工作后开启，也可执行 `.\cid.cmd hostrun pair`。配对需要管理员确认。首次配置公网转发前请关闭 SSH，配置公网密码和验证器后可以联用。联用时桌面不提供 sudo。所有已登录的远程用户和桌面程序都能以工作账户在 Windows 执行命令。
+2. 使用 ssh host-windows 打开交互式 PowerShell，或用 sftp host-windows 管理文件。详见 Debian 桌面《Windows SSH 使用说明》。在 Linux 终端执行 `hostrun --check`。再按需运行 `hostrun '(Get-Location).Path'`。默认共享目录为 `/workspace/code`，对应 `C:\CIDWork\code`。`hostrun -C <目录>` 只接受共享范围内的路径。也支持 `-d`、`--ls`、`--log` 和 `--kill`。
+3. 在同一页面关闭或执行 `.\cid.cmd hostrun revoke`，停止工作账户任务并撤销授权。公网转发保持原状态。
 
 工作账户 `cid_hostrun` 没有管理员权限。单独的出站防火墙规则限制其对外连接。SSH 主机公钥固定，拒绝端口转发。配对脚本检查本安装目录和已存在的 `C:\Projects\goldcage` 目录是否拒绝该工作账户 SID。若旧目录尚未保护，会保持账户禁用。仅在你拥有该目录并接受为此账户添加拒绝规则时，在 PowerShell 7 运行 `.\windows\Prepare-Worker.ps1 -Action test -ProtectExistingGoldCage`，等待测试账户撤销后再配对。Windows 仍会依据实际 ACL 决定其他本机资源的读写范围。
 
@@ -171,7 +173,7 @@ pwsh -NoProfile -File .\windows\Setup.ps1 -NodeFile $NodeConfig -NodeIP $NodeIPv
 
 ## 构建单文件安装器
 
-在仓库根目录使用 PowerShell 7.4+，将已核验的 Windows 发布 ZIP 放入 `dist/release/v1.9.0/`，使用原发布包的 SHA-256 构建。
+以下为 1.9.0 历史构建示例。新版请同时替换版本号和对应 ZIP 的 SHA-256。在仓库根目录使用 PowerShell 7.4+，将已核验的 Windows 发布 ZIP 放入 `dist/release/v1.9.0/`，使用原发布包的 SHA-256 构建。
 
 ~~~powershell
 ./windows/Build-Standalone.ps1 -Version 1.9.0 -Sha256 385fb837194469c32a47dcadd477f2505e3a1c65e3bd27bf2c6d8092ee6ed966

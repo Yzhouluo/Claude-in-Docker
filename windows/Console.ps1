@@ -55,5 +55,5 @@ try{
     elseif((Invoke-CidRingCommand $desk.Id status) -eq 'open'){'Windows 托管    ·    已解锁'}
     else{'Windows 托管    ·    尚未解锁'}
     $mode=Get-CidMode
-    if($mode -eq 'remote'){'公网中转已启用'}elseif($mode -eq 'hostrun'){'本机 SSH 已启用'}else{'仅本机访问'}
+    if($mode -eq 'combined'){'公网 + SSH'}elseif($mode -eq 'remote'){'公网中转已启用'}elseif($mode -eq 'hostrun'){'本机 SSH 已启用'}else{'仅本机访问'}
 }finally{if($lock){$lock.Dispose()}}

@@ -3,6 +3,7 @@
 . "$PSScriptRoot/Identity.ps1"
 . "$PSScriptRoot/Node.ps1"
 . "$PSScriptRoot/Relay.ps1"
+. "$PSScriptRoot/SharedAccess.ps1"
 . "$PSScriptRoot/Runtime.ps1"
 . "$PSScriptRoot/Volumes.ps1"
 . "$PSScriptRoot/State.ps1"
@@ -75,6 +76,7 @@ function Get-CidStack([string]$Mode,[bool]$Cpu=$false) {
     if(Test-CidSudoMode $Mode){$files+=@('-f','compose.admin.yaml')}
     if(!$Cpu){$files+=@('-f','compose.gpu.yaml')}
     switch($Mode){
+        'combined' {$files+=@('-f','compose.hostrun.yaml','-f','compose.remote.yaml','-f','compose.coexist.yaml')}
         'hostrun' {$files+=@('-f','compose.hostrun.yaml')}
         'remote' {$files+=@('-f','compose.remote.yaml')}
         'local' {}
@@ -91,7 +93,7 @@ function Get-CidMode {
     $worker=Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue
     $relay=Get-Service CIDRelay -ErrorAction SilentlyContinue
     if($worker.Enabled){
-        if($relay.Status -eq 'Running'){throw 'Cannot run SSH worker in public mode'}
+        if($relay.Status -eq 'Running'){return 'combined'}
         return 'hostrun'
     }
     if($relay.Status -eq 'Running'){return 'remote'}
@@ -100,7 +102,8 @@ function Get-CidMode {
 function Invoke-CidBoot([string]$Mode,[bool]$Cpu=$false) {
     # Only existing pre-migration images use the old home path.
     $env:CID_LINUX_USER=Get-CidImageAccount
-    Assert-CidRelayPolicy -Required:($Mode -eq 'remote')
+    Assert-CidRelayPolicy -Required:($Mode -in 'remote','combined')
+    if($Mode -eq 'combined'){Assert-CidSharedCredentials $root}
     $opts=Get-CidStack $Mode $Cpu
     $scheme=docker image inspect --format '{{index .Config.Labels "io.cid.verifiers"}}' claude-in-docker/desktop:local
     if($LASTEXITCODE){throw 'Build the local desktop first'}
@@ -127,21 +130,29 @@ function Get-CidAdmin([string]$Action){
     if($process.ExitCode){throw 'Service operation failed'}
 }
 function Assert-CidRemoteReady {
-    if((Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled){throw 'Worker still active'}
+    $shared=(Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled
+    $access=if($shared){Assert-CidSharedCredentials $root;'combined'}else{'remote'}
     $desk=(docker inspect claude-in-docker-desktop-1 |ConvertFrom-Json)[0]
     $net=(docker inspect claude-in-docker-net-1 |ConvertFrom-Json)[0]
     if(!$desk -or !$net -or $desk.State.Health.Status -ne 'healthy' -or $net.State.Health.Status -ne 'healthy'){throw 'Desktop/net unhealthy'}
     Assert-CidRelayPolicy -Required
     $profile=Get-CidRelayProfile -Required
     if($net.Config.Env -cnotcontains "CID_RELAY_ADDRESS=$($profile.Address)"){throw 'Incorrect remote isolation address'}
-    Assert-CidRuntimePolicy $desk $net remote
+    Assert-CidRuntimePolicy $desk $net $access
     foreach($m in $desk.Mounts) {
         if($m.Type -eq 'volume'){Assert-CidVolume $m.Name}
     }
+    if($shared){
+        docker exec -u 1000 claude-in-docker-desktop-1 sh -ec 'test -r /run/secrets/worker_hosts; test -r /tmp/cid-runtime/worker_key; test -d /workspace/code; test ! -S /var/run/docker.sock'
+        if($LASTEXITCODE){throw 'SSH mounts missing'}
+        $wk=docker exec claude-in-docker-net-1 nft -n list set inet cid worker
+        if($LASTEXITCODE -or !($wk -match '192[.]168[.]65[.]254\s+[.]\s+22')){throw 'SSH route missing'}
+    }else{
     docker exec claude-in-docker-desktop-1 sh -ec 'test ! -f /run/secrets/worker_key;test ! -f /tmp/cid-runtime/worker_key; test ! -S /var/run/docker.sock'
     if($LASTEXITCODE){throw 'Worker credentials still mounted'}
-    $wk=docker exec claude-in-docker-net-1 nft list set inet cid worker
+    $wk=docker exec claude-in-docker-net-1 nft -n list set inet cid worker
     if($LASTEXITCODE -or ($wk -match 'elements')){throw 'Worker route active'}
+    }
     Test-CidIdentity
     "Remote safety checks passed"
 }

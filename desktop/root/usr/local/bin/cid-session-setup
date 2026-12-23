@@ -99,6 +99,15 @@ def main():
     STATE.mkdir(mode=0o700,parents=True,exist_ok=True)
     previous=STATE/"shortcuts-v2"
     done=STATE/"shortcuts-v3"
+    guide=HOME/"Desktop"/"Windows SSH 使用说明.txt"
+    if guide.parent.resolve()==guide.parent and not guide.exists() and not guide.is_symlink():
+        guide.parent.mkdir(exist_ok=True)
+        with guide.open("xb") as out:
+            out.write(Path("/usr/share/cid/Windows-SSH.txt").read_bytes())
+    if guide.parent.resolve()==guide.parent and not guide.is_symlink() and guide.is_file() and guide.stat().st_size<8192:
+        import hashlib
+        if hashlib.sha256(guide.read_bytes()).hexdigest()=="73f9b9e961ec25a20d1cdb223940c58f2467ca159e32fafd58d73fea4d96aadd":
+            atomic(guide,Path("/usr/share/cid/Windows-SSH.txt").read_bytes())
     if done.exists():return
     fresh=not previous.is_file() and not (STATE/"shortcuts-v1").is_file()
     desk=Path(subprocess.check_output(["xdg-user-dir","DESKTOP"],text=True,timeout=5).strip())

@@ -15,8 +15,8 @@ using System.Security.Principal;
 using System.Security.AccessControl;
 [assembly:AssemblyTitle("CǐD 安装向导")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
-[assembly:AssemblyVersion("1.9.0.0")]
-[assembly:AssemblyFileVersion("1.9.0.0")]
+[assembly:AssemblyVersion("1.10.0.0")]
+[assembly:AssemblyFileVersion("1.10.0.0")]
 namespace ClaudeInDocker {
 sealed class Setup : Form {
   static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');

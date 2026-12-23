@@ -73,7 +73,12 @@ try{
  $script:keys=Join-Path $ssh authorized_keys
  if($Action -eq 'revoke'){Disable-CidWorker;exit 0}
  if((Get-LocalUser -SID $sid).Enabled){throw 'Worker already enabled'}
- if((Get-Service CIDRelay -ErrorAction SilentlyContinue).Status -eq 'Running' -or (Get-NetTCPConnection -State Listen -LocalPort 13443 -ErrorAction SilentlyContinue)){throw 'Stop the remote relay first'}
+ $relay=Get-Service CIDRelay -ErrorAction SilentlyContinue
+ if($relay){
+    . "$PSScriptRoot\SharedAccess.ps1"
+    Assert-CidSharedCredentials $root -Installed
+ }
+ if($relay.Status -ne 'Running' -and (Get-NetTCPConnection -State Listen -LocalPort 13443 -ErrorAction SilentlyContinue)){throw 'Unexpected listener'}
  if(!(Get-LocalGroupMember -SID 'S-1-5-32-545'|Where-Object {$_.SID.Value -eq $sid})){Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $u}
  if(Get-LocalGroupMember -SID 'S-1-5-32-544'|Where-Object {$_.SID.Value -eq $sid}){throw 'Admin membership forbidden'}
  if(!(Test-Path $profilePath)){
@@ -140,7 +145,7 @@ public static class CidProfile {
  $pub=(Get-Content -LiteralPath "$dir\worker.pub" -Raw).Trim().Split(' ')
  if($pub[0] -ne 'ssh-ed25519' -or $pub[1] -cnotmatch '^AAAAC3NzaC1lZDI1NTE5AAAAI[A-Za-z0-9+/]{43}$'){throw 'Invalid client key'}
  if((Test-Path $keys) -and ((Get-Item $keys -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){throw 'Unexpected key link'}
- $keyLine='from="127.0.0.1",restrict ssh-ed25519 '+$pub[1]+' cid-worker'
+ $keyLine='from="127.0.0.1",restrict,pty ssh-ed25519 '+$pub[1]+' cid-worker'
  [IO.File]::WriteAllText($keys,$keyLine+[char]10,[Text.Encoding]::ASCII)
  Set-CidAcl @($keys,'/inheritance:r','/grant:r','*S-1-5-18:F','*S-1-5-32-544:F',("*"+$sid+':R'))
  Set-CidAcl @($keys,'/setowner','*S-1-5-32-544')

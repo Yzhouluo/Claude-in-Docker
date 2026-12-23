@@ -21,7 +21,7 @@ function Copy-CidLoginHome([string]$Stamp,$Previous){
 function Move-CidLogin([bool]$Cpu) {
     $old=Get-CidVolumes
     $mode=Get-CidMode
-    if($mode -eq 'hostrun'){throw 'Revoke hostrun before the migration'}
+    if($mode -in 'hostrun','combined'){throw 'Revoke hostrun before the migration'}
     $prior=docker image inspect --format '{{.Id}}' claude-in-docker/desktop:local
     $next=docker image inspect --format '{{.Id}}' claude-in-docker/desktop:candidate
     if(!$prior -or !$next -or $next -eq $prior){throw 'No separate upgrade image'}

@@ -121,7 +121,7 @@ function Set-CidDeployment($Target,[string]$Mode,[bool]$Cpu,$Volumes,[string]$St
     if($actual.home -ne $Volumes.home -or $actual.workspace -ne $Volumes.workspace){throw 'Volume selection changed during activation'}
     $edge=Get-CidOwnedStack|Where-Object Name -eq '/claude-in-docker-net-1'
     Assert-CidRuntimePolicy $current $edge $Mode
-    if($Mode -eq 'remote'){Assert-CidRemoteReady|Out-Null}else{Test-CidIdentity|Out-Null}
+    if($Mode -in 'remote','combined'){Assert-CidRemoteReady|Out-Null}else{Test-CidIdentity|Out-Null}
     $active.cpu=!$current.HostConfig.DeviceRequests
     $active.token=Get-CidPlanToken $Mode $active.cpu
     $active.container=$current.Id
@@ -198,7 +198,7 @@ function Invoke-CidChange {
     param([ValidateSet('manual','rebuild','apply','preview','restore','restore-all','reconfigure')][string]$Action,
         [string]$Mode,[bool]$Cpu,[string]$Release,[string]$RestoreId)
     Assert-CidReady
-    if($Action -notin 'manual','preview'){Assert-CidRelayPolicy -Required:($Mode -eq 'remote')}
+    if($Action -notin 'manual','preview'){Assert-CidRelayPolicy -Required:($Mode -in 'remote','combined')}
     Initialize-CidStorage
     $desk=Get-CidDesktop
     $source=Assert-CidSource $desk
@@ -278,7 +278,8 @@ function Invoke-CidChange {
 }
 function Start-CidStack([string]$Mode,[bool]$Cpu=$false){
     Assert-CidReady
-    Assert-CidRelayPolicy -Required:($Mode -eq 'remote')
+    if($Mode -eq 'combined'){Assert-CidSharedCredentials $root}
+    Assert-CidRelayPolicy -Required:($Mode -in 'remote','combined')
     $desk=Get-CidDesktop
     if(!$PSBoundParameters.ContainsKey('Cpu')){$Cpu=Resolve-CidCpuMode -Stack @($desk)}
     $active=Get-CidActiveState

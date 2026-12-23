@@ -8,7 +8,7 @@ if($Action -eq 'stop'){
  Stop-Service CIDRelay
  (Get-Service CIDRelay).WaitForStatus('Stopped',[TimeSpan]::FromSeconds(25))
 }else{
- if((Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled){throw 'Disable the worker before starting remote access'}
+ if((Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled){. "$PSScriptRoot\SharedAccess.ps1";Assert-CidSharedCredentials (Split-Path $PSScriptRoot) -Installed}
  & "$env:SystemRoot\System32\sc.exe" config CIDRelay 'start=' 'delayed-auto' |Out-Null
  if($LASTEXITCODE){throw 'Service configuration'}
  Start-Service CIDRelay

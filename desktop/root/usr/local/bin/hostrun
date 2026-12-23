@@ -181,7 +181,8 @@ def main():
     for option in ("attach", "kill", "log"):
         mode.add_argument("--" + option, metavar="NAME")
     parser.add_argument("script", nargs="?", help="one PowerShell script, or - to read from stdin")
-    args = parser.parse_args()
+    # Accept a stray paste terminator only for the standalone diagnostic.
+    args = parser.parse_args(["--check"] if sys.argv[1:] == ["--check~"] else None)
     os.umask(0o077)
     if args.ls or args.attach or args.kill or args.log:
         try:

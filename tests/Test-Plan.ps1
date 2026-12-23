@@ -11,7 +11,7 @@ try{
  . ./windows/Tools.ps1
  $dir="$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
  if(Test-Path "$dir\docker.exe"){$env:Path="$dir;$env:Path"}
- foreach($mode in 'local','remote','hostrun'){
+ foreach($mode in 'local','remote','hostrun','combined'){
    $args2=Get-CidStack $mode ($mode -eq 'local')
    $cfg=docker @args2 config --format json | ConvertFrom-Json -AsHashtable
    if($LASTEXITCODE){throw "Compose invalid for $mode"}
@@ -29,14 +29,14 @@ try{
         if($vol.type -eq 'volume' -and $vol.source -in 'home','workspace'){continue}
         if($vol.type -eq 'bind' -and $vol.target -eq '/etc/resolv.conf' -and $vol.read_only){continue}
         if($svc -eq $desk -and $vol.type -eq 'bind' -and $vol.target -eq '/etc/machine-id' -and $vol.read_only){continue}
-        if($mode -eq 'hostrun' -and $vol.target -eq '/workspace/code' -and ($vol.source -replace '\\','/') -eq 'C:/CIDWork/code'){continue}
+        if($mode -in 'hostrun','combined' -and $vol.target -eq '/workspace/code' -and ($vol.source -replace '\\','/') -eq 'C:/CIDWork/code'){continue}
         throw "$mode / unexpected mount $($vol.target)"
       }
    }
-   $expected=if($mode -eq 'hostrun'){'local_verify,worker_hosts,worker_key'}elseif($mode -eq 'remote'){'local_verify,relay_verify'}else{'local_verify'}
+   $expected=if($mode -eq 'combined'){'local_verify,relay_verify,worker_hosts,worker_key'}elseif($mode -in 'hostrun','combined'){'local_verify,worker_hosts,worker_key'}elseif($mode -eq 'remote'){'local_verify,relay_verify'}else{'local_verify'}
    $split=($desk.secrets.source | Sort-Object) -join ','
    if($expected -ne $split -or (($net.secrets.source|Sort-Object) -join ',') -ne 'node_config,node_endpoint'){throw "$mode / unexpected credentials"}
-   Assert-Contract (($net.environment.CID_HOSTRUN -eq '1') -eq ($mode -eq 'hostrun') -and (($desk.environment.CID_RELAY_SAFE -eq '1') -eq ($mode -eq 'remote'))) "$mode / remote and hostrun mutually exclusive"
+   Assert-Contract (($net.environment.CID_HOSTRUN -eq '1') -eq ($mode -in 'hostrun','combined') -and (($desk.environment.CID_RELAY_SAFE -eq '1') -eq ($mode -in 'remote','combined')) -and (($desk.environment.CID_SSH_RELAY -eq '1') -eq ($mode -eq 'combined'))) "$mode / explicit access mode"
    $e=$desk.environment
    if($e.HOME -ne '/home/cid' -or $e.USER -ne 'cid' -or $e.LOGNAME -ne 'cid' -or $desk.volumes.target -notcontains '/home/cid'){throw "$mode / incorrect user or home mount"}
    if($e.SELKIES_ENABLE_SHARING -ne 'false|locked' -or $e.SELKIES_COMMAND_ENABLED -ne 'false|locked' -or $e.SELKIES_ENABLE_CLIPBOARD -ne 'true' -or $e.SELKIES_CLIPBOARD_SEAMLESS -ne 'false|locked' -or $e.SELKIES_ENABLE_BINARY_CLIPBOARD -ne 'false|locked' -or $e.SELKIES_FILE_MANAGER_PATH -ne '/workspace/Transfer'){throw "$mode / unexpected Selkies permissions"}

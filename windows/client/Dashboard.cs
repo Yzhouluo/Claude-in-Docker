@@ -92,6 +92,18 @@ namespace ClaudeInDocker {
         await Task.WhenAll(output,errors);job.WaitForExit();
         var lines=output.Result.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries);
         if(job.ExitCode==0&&file!=null)return output.Result.Trim().Split('|');
+        if(job.ExitCode!=0&&file=="cid.ps1"&&op.StartsWith("hostrun ")){
+          string error=errors.Result+" "+output.Result;
+          string reason=error.Contains("operation.lock")?"另一项维护操作正在进行，请稍后重试。":
+            error.Contains("canceled")||error.Contains("取消")?"未确认管理员授权。":
+            error.Contains("relay")||error.Contains("Relay")?"请检查公网转发服务和验证器配置。":
+            error.Contains("worker.log")?"Windows 配对失败，请查看 local\\hostrun\\worker.log。":
+            error.Contains("SSH key")?"无法生成密钥，请检查 Windows OpenSSH 客户端。":
+            error.Contains("Host SSH check")?"桌面无法连接宿主机，已请求撤销授权。":
+            error.Contains("Docker")?"请检查 Docker Desktop 和桌面容器状态。":
+            "SSH 操作失败，请检查管理员授权和桌面状态。";
+          throw new InvalidOperationException(reason);
+        }
         if(job.ExitCode!=0||lines.Length!=4)throw new InvalidOperationException();
         return lines;
       }
@@ -131,7 +143,7 @@ namespace ClaudeInDocker {
         var winV=new CheckBox{Text="将文字和图片加入 Win+V 历史",Checked=IncludeHistory,
           Left=16,Top=39,Width=302,Height=32,ForeColor=ink,Cursor=Cursors.Hand};
         preferences.Controls.Add(winV);
-        var relay=ActionAt(preferences,"公网转发设置",385,38,167);
+        var relay=ActionAt(preferences,"公网转发设置",319,38,242);
         relay.Height=34;
 
         bool savingHistory=false;

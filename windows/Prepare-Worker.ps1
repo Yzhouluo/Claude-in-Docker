@@ -5,7 +5,10 @@ $root=Split-Path $PSScriptRoot
 $dir=Join-Path $root 'local/hostrun'
 [IO.Directory]::CreateDirectory($dir) | Out-Null
 if($Action -ne 'revoke'){
-    if(Get-NetTCPConnection -State Listen -LocalPort 13443 -ErrorAction SilentlyContinue){throw 'Remote access is running. Disable it first.'}
+    if((Get-Service CIDRelay -ErrorAction SilentlyContinue).Status -eq 'Running'){
+        . "$PSScriptRoot/SharedAccess.ps1"
+        Assert-CidSharedCredentials $root
+    }elseif(Get-NetTCPConnection -State Listen -LocalPort 13443 -ErrorAction SilentlyContinue){throw 'Unexpected listener'}
     if($Action -eq 'test' -and (Test-Path "$dir\finish.test")){Move-Item -LiteralPath "$dir\finish.test" -Destination "$dir\completed-$([guid]::NewGuid().ToString('N'))"}
     if(Test-Path "$dir\worker"){
         if((Get-LocalUser -Name cid_hostrun -ErrorAction SilentlyContinue).Enabled){throw 'Revoke current key first'}

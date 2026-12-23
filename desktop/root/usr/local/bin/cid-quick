@@ -14,6 +14,12 @@ APPS=(
     ("输入法","preferences-desktop-keyboard",["/usr/bin/fcitx5-configtool"],"配置 Fcitx5 和中文拼音"),
 )
 
+if Path("/tmp/cid-runtime/worker_key").is_file():
+    APPS+=(
+        ("Windows 终端","org.xfce.terminal",["/usr/bin/xfce4-terminal","-x","/usr/bin/ssh","host-windows"],"交互式 PowerShell"),
+        ("Windows 文件","folder",["/usr/bin/thunar","/workspace/code"],"打开 Windows 共享目录"),
+    )
+
 def pref(c,p):
     r=subprocess.run(["/usr/bin/xfconf-query","-c",c,"-p",p],capture_output=True,text=True,timeout=4)
     return r.stdout.strip()

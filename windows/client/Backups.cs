@@ -123,9 +123,11 @@ namespace ClaudeInDocker {
     bool Backups(Form owner,bool preview=false,bool livePreview=false){
       var f=new ConsoleForm();{
         StyleDialog(f,"更新与备份",700,554);
-        LabelAt(f,"更新与备份",24,13,300,38,16,Ink,true);
+        LabelAt(f,"更新与备份",24,13,191,38,16,Ink,true);
         LabelAt(f,"软件、配置和个人文件由当前 Windows 账户加密备份。",25,54,523,26,9.2f,Quiet);
-        var apps=ActionAt(f,"检查应用更新",383,15,160);
+        var client=ActionAt(f,"客户端更新",226,15,145);
+        client.Click+=delegate{ClientUpdate(preview);};
+        var apps=ActionAt(f,"桌面应用更新",381,15,166);
         apps.Click+=delegate{if(host!=null)host.Navigate("maintenance",true);};
         var refresh=ActionAt(f,"刷新",557,15,119);
         var metrics=new Label[3];
@@ -156,6 +158,7 @@ namespace ClaudeInDocker {
         Action enable=delegate{
           bool idle=!working && state!=null && !state.pending;
           Snapshot point=pick();bool chosen=idle && point!=null && point.valid;
+          apps.Enabled=client.Enabled=!mutating;
           refresh.Enabled=!working;
           repair.Visible=state!=null&&state.pending;
           repair.Enabled=!working&&state!=null&&state.pending;

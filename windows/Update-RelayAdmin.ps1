@@ -13,7 +13,7 @@ $dest='C:\ProgramData\CIDRelay'
 $exe="$dest\cid-relay.exe"
 $service=Get-CimInstance Win32_Service -Filter "Name='CIDRelay'"
 if(!$service -or $service.PathName -ne $exe -or $service.StartName -ne 'NT AUTHORITY\LocalService' -or $service.State -ne 'Running'){throw 'Unexpected service identity'}
-if((Get-LocalUser -Name cid_hostrun -ErrorAction SilentlyContinue).Enabled){throw 'SSH still active'}
+if((Get-LocalUser -Name cid_hostrun -ErrorAction SilentlyContinue).Enabled){. "$PSScriptRoot\SharedAccess.ps1";Assert-CidSharedCredentials $root -Installed}
 foreach($path in $dest,$src,$exe){
     if((Get-Item -LiteralPath $path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Link refused'}
 }

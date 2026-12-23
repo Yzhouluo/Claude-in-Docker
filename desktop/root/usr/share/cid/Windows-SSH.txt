@@ -1,0 +1,35 @@
+CǐD  |  Windows 宿主机
+
+在控制台「SSH 宿主机」开启授权。请在 Debian 终端中运行以下命令。
+
+交互式 PowerShell
+  ssh host-windows
+  whoami
+  Get-Location
+  exit
+
+方向键左右移动，向上调出本次会话历史。登录后默认位于 C:\CIDWork\code。
+「CǐD · 快捷操作」可打开 Windows 终端和共享文件夹 /workspace/code。
+
+执行单条命令
+  hostrun --check
+  hostrun 'Get-ChildItem -Name'
+  hostrun -H '(Get-Location).Path'
+  ssh host-windows whoami
+
+hostrun 使用 PowerShell。请从主目录、/workspace 或共享目录运行。
+ssh 后直接附加命令时使用 Windows 默认 Shell。交互登录请直接使用 ssh host-windows。
+
+传输文件
+  sftp host-windows
+  cd /C:/CIDWork/code
+  ls
+  put example.txt
+  get example.txt
+  bye
+
+  scp example.txt host-windows:C:/CIDWork/code/
+  scp host-windows:C:/CIDWork/code/example.txt ./
+
+文件操作遵循 Windows 工作账户权限。共享目录中的变更立即生效。
+本机直连，禁止端口转发。公网开启后远程桌面用户也能执行命令。使用完可在控制台撤销授权。

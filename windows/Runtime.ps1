@@ -129,11 +129,12 @@ function Assert-CidRuntimePolicy($Desk,$Net,[string]$Mode){
         $g.Devices.Count -ne 1 -or $g.Devices[0].PathOnHost -ne '/dev/net/tun' -or $g.Devices[0].PathInContainer -ne '/dev/net/tun' -or
         $g.NetworkMode -ne 'claude-in-docker_egress' -or $d.NetworkMode -ne "container:$($Net.Id)" -or
         $d.Devices -or $Desk.Config.User -ne '1000:1000'){throw 'UNSAFE_BINDING'}
-    $worker=$Mode -eq 'hostrun'
+    $worker=$Mode -in 'hostrun','combined'
+    $shared=$Desk.Config.Env -contains 'CID_SSH_RELAY=1'
     $relay=$Desk.Config.Env -contains 'CID_RELAY_SAFE=1'
     # Stopping just the Windows service intentionally leaves the existing
     # remote-safe desktop in place until the next restart.
-    if($Mode -notin 'local','remote','hostrun' -or ($worker -and $relay) -or ($Mode -eq 'remote' -and !$relay) -or
+    if($Mode -notin 'local','remote','hostrun','combined' -or ($shared -ne ($worker -and $relay)) -or ($Mode -in 'remote','combined' -and !$relay) -or
        $Net.Config.Env -notcontains ('CID_HOSTRUN='+[int]$worker)){throw 'MODE_MISMATCH'}
     $netBinds=@('/etc/resolv.conf','/run/secrets/node_config','/run/secrets/node_endpoint')
     if($Net.Mounts.Count -ne $netBinds.Count){throw 'UNSAFE_BINDING'}
@@ -161,7 +162,8 @@ function Resume-CidDesktop {
     $net=$active|Where-Object {$_.Name -eq '/claude-in-docker-net-1'}
     $desk=$active|Where-Object {$_.Name -eq '/claude-in-docker-desktop-1'}
     $mode=Get-CidMode
-    Assert-CidRelayPolicy -Required:($mode -eq 'remote')
+    Assert-CidRelayPolicy -Required:($mode -in 'remote','combined')
+    if($mode -eq 'combined'){Assert-CidSharedCredentials $root}
     $relayPolicy=Get-CidRelayProfile
     if($relayPolicy -and $net.Config.Env -cnotcontains "CID_RELAY_ADDRESS=$($relayPolicy.Address)"){throw 'UNSAFE_BINDING'}
     Assert-CidRuntimePolicy $desk $net $mode

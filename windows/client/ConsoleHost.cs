@@ -27,9 +27,12 @@ namespace ClaudeInDocker {
       readonly DesktopWindow controller;
       readonly Panel rail=new Panel{BackColor=Color.White,AutoScroll=true};
       readonly Panel viewport=new Panel{BackColor=Paper,AutoScroll=true};
-      readonly string[] routes={"home","nodes","credentials","maintenance","backups"};
-      readonly string[] labels={"桌面","网络代理","密码与验证器","系统维护","更新与备份"};
-      readonly string[] symbols={"\uE7F4","\uE774","\uE72E","\uE895","\uE8B7"};
+      static readonly string[][] navigation={
+        new[]{"home","桌面","\uE7F4"},new[]{"ssh","SSH 宿主机","\uE756"},
+        new[]{"nodes","网络代理","\uE774"},new[]{"credentials","密码与验证器","\uE72E"},
+        new[]{"maintenance","系统维护","\uE895"},new[]{"backups","更新与备份","\uE8B7"}
+      };
+      readonly string[] routes=Array.ConvertAll(navigation,row=>row[0]);
       readonly List<Button> tabs=new List<Button>();
       readonly Label brand=new Label{Text="CǐD",ForeColor=Ink,TextAlign=ContentAlignment.MiddleLeft};
       readonly Label group=new Label{Text="工作环境",ForeColor=Quiet,TextAlign=ContentAlignment.MiddleLeft};
@@ -52,14 +55,14 @@ namespace ClaudeInDocker {
         rail.Controls.AddRange(new Control[]{logo,brand,group,manage,hint});
         for(int i=0;i<routes.Length;i++){
           int k=i;
-          var b=new Button{Text=labels[i],FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,
+          var b=new Button{Text=navigation[i][1],FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,
             TextAlign=ContentAlignment.MiddleLeft,TabIndex=i,UseVisualStyleBackColor=false};
           b.FlatAppearance.BorderSize=0;
           b.FlatAppearance.MouseOverBackColor=Color.FromArgb(235,243,255);
           b.FlatAppearance.MouseDownBackColor=Color.FromArgb(216,232,255);
           b.Paint+=(s,e)=>{
             var box=new Rectangle(X(8),0,X(26),b.Height);
-            TextRenderer.DrawText(e.Graphics,symbols[k],glyph,box,b.ForeColor,
+            TextRenderer.DrawText(e.Graphics,navigation[k][2],glyph,box,b.ForeColor,
               TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.NoPadding);
             if(selected==routes[k])e.Graphics.FillRectangle(SystemBrushes.Highlight,0,X(10),X(3),b.Height-X(20));
           };
@@ -118,6 +121,9 @@ namespace ClaudeInDocker {
             }
             if(route=="backups"){
               var original=current;
+              controller.ClientUpdate(true);
+              AuditLayout(current,"host-client-update");
+              Back();
               HistoryDetail(null,new Snapshot{valid=true,time="12:34"},true);
               if(current.TopLevel||previous!=original)throw new InvalidOperationException("detail");
               Back();
@@ -176,12 +182,12 @@ namespace ClaudeInDocker {
           viewport.SetBounds(width+1,0,Math.Max(1,ClientSize.Width-width-1),ClientSize.Height);
           rail.AutoScrollPosition=Point.Empty;
           logo.SetBounds(X(21),X(20),X(36),X(36));brand.SetBounds(X(66),X(17),X(88),X(42));
-          group.SetBounds(X(21),X(79),X(125),X(24));manage.SetBounds(X(21),X(217),X(125),X(24));
+          group.SetBounds(X(21),X(79),X(125),X(24));manage.SetBounds(X(21),X(265),X(125),X(24));
           for(int i=0;i<tabs.Count;i++){
             tabs[i].Padding=new Padding(X(37),0,0,0);
-            tabs[i].SetBounds(X(9),X(108+i*48+(i>=2?42:0)),X(161),X(43));
+            tabs[i].SetBounds(X(9),X(108+i*48+(i>=3?42:0)),X(161),X(43));
           }
-          hint.SetBounds(X(19),Math.Max(X(450),rail.Height-X(50)),X(144),X(32));
+          hint.SetBounds(X(19),Math.Max(X(470),rail.Height-X(50)),X(144),X(32));
           if(current!=null){
             current.RefreshDisplay();
             int x=Math.Max(0,(viewport.ClientSize.Width-current.Width)/2);
@@ -204,6 +210,7 @@ namespace ClaudeInDocker {
         selected=route;StyleRail();hint.Text="Claude-in-Docker";hint.ForeColor=Quiet;
         bool demo=controller.session==null;
         switch(route){
+          case "ssh":controller.HostAccess(demo);break;
           case "nodes":NodeManager(this,demo);break;
           case "credentials":AccessCard(demo);break;
           case "backups":controller.Backups(this,demo);break;

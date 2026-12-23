@@ -81,12 +81,13 @@ try{
             }
             return
         }
-        if($mode -eq 'remote'){Assert-CidRemoteReady}
+        if($mode -in 'remote','combined'){Assert-CidRemoteReady}
         if($mode -eq 'local'){Test-CidIdentity}
-        if($mode -eq 'hostrun'){throw 'Network checks expect SSH revocation. Use the worker test for the paired mode.'}
+        if($mode -eq 'hostrun'){Test-CidIdentity;docker exec -u 1000 claude-in-docker-desktop-1 hostrun --check;if($LASTEXITCODE){throw 'SSH check failed'}}
         $anon=curl.exe --noproxy '*' --silent -o NUL --max-time 7 -w '%{http_code}' "http://127.0.0.1:$(Get-CidLocalPort)/"
         if($LASTEXITCODE -or $anon -ne '401'){throw "Local gate response: $anon"}
         $probe=@()
+        if($mode -in 'hostrun','combined'){$probe+='--paired-ssh'}
         $outbound=([IO.File]::ReadAllText("$root/local/secrets/node.json")|ConvertFrom-Json).outbounds[0]
         if($outbound.type -eq 'socks'){
             $probe+=@('--tcp-only')
@@ -137,7 +138,7 @@ try{
         'start' {
             $mode=Get-CidMode
             Start-CidStack $mode $Cpu
-            if($mode -eq 'remote'){Assert-CidRemoteReady}
+            if($mode -in 'remote','combined'){Assert-CidRemoteReady}
         }
         'stop' {
             docker compose -f compose.yaml stop -t 25 desktop net
@@ -182,18 +183,28 @@ try{
             }
             if($Verb -ne 'enable'){throw 'Use remote prepare, remote enable or remote disable'}
             if(!(Get-Service CIDRelay -ErrorAction SilentlyContinue)){throw 'Install the separately provisioned CIDRelay first'}
-            if((Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled){throw 'Run hostrun revoke first'}
-            Start-CidStack remote $Cpu
+            $target=if((Get-LocalUser cid_hostrun -ErrorAction SilentlyContinue).Enabled){'combined'}else{'remote'}
+            Start-CidStack $target $Cpu
             Assert-CidRemoteReady
             Test-CidRelayIsolation 'claude-in-docker-net-1'
             if((Get-Service CIDRelay).Status -ne 'Running'){Get-CidAdmin start}
         }
         'hostrun' {
             if($Verb -eq 'pair'){
-                if((Get-Service CIDRelay -ErrorAction SilentlyContinue).Status -eq 'Running'){throw 'Run remote disable first. The worker cannot share a public desktop.'}
+                if((Get-CidMode) -eq 'remote'){Assert-CidRemoteReady;Assert-CidSharedCredentials $root}
                 & ./windows/Prepare-Worker.ps1 -Action pair
-                try{Start-CidStack hostrun $Cpu}
-                catch{& ./windows/Prepare-Worker.ps1 -Action revoke;throw}
+                try{
+                    Start-CidStack (Get-CidMode) $Cpu
+                    docker exec -u 1000 claude-in-docker-desktop-1 hostrun --check
+                    if($LASTEXITCODE){throw 'Host SSH check failed'}
+                }
+                catch{
+                    $failure=$_
+                    & ./windows/Prepare-Worker.ps1 -Action revoke
+                    try{Start-CidStack (Get-CidMode) $Cpu}
+                    catch{docker stop claude-in-docker-desktop-1 | Out-Null;throw}
+                    throw $failure
+                }
             }elseif($Verb -eq 'revoke'){
                 Start-CidStack (Get-CidMode) $Cpu
             }else{throw 'Use hostrun pair or hostrun revoke'}

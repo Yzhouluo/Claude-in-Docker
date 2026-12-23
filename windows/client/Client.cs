@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.9.0.0")]
-[assembly:AssemblyFileVersion("1.9.0.0")]
+[assembly:AssemblyVersion("1.10.0.0")]
+[assembly:AssemblyFileVersion("1.10.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {
@@ -339,7 +339,29 @@ namespace ClaudeInDocker {
        catch(Exception){Fail("连接失败。请检查 Docker Desktop 和代理节点，再重试。");}
       finally{busy=false;}
     }
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", SetLastError=true)]
+    static extern bool GetKernelObjectSecurity(IntPtr h,uint flags,byte[] data,uint size,out uint length);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", SetLastError=true)]
+    static extern bool SetKernelObjectSecurity(IntPtr h,uint flags,byte[] data);
+    static void ProtectClient(){
+      var path=Path.Combine(Root,@"local\hostrun\sid");
+      if(!File.Exists(path))return;
+      var sid=new System.Security.Principal.SecurityIdentifier(File.ReadAllText(path).Trim());
+      if(sid.IsWellKnown(System.Security.Principal.WellKnownSidType.LocalSystemSid)||!sid.IsAccountSid()||
+         sid.Equals(System.Security.Principal.WindowsIdentity.GetCurrent().User))throw new InvalidDataException();
+      using(var proc=System.Diagnostics.Process.GetCurrentProcess()){
+        uint n;var acl=new byte[65536];
+        if(!GetKernelObjectSecurity(proc.Handle,4,acl,(uint)acl.Length,out n))throw new System.ComponentModel.Win32Exception();
+        var sd=new System.Security.AccessControl.RawSecurityDescriptor(acl,0);
+        sd.DiscretionaryAcl.InsertAce(0,new System.Security.AccessControl.CommonAce(
+          System.Security.AccessControl.AceFlags.None,System.Security.AccessControl.AceQualifier.AccessDenied,
+          0x1fffff,sid,false,null));
+        var result=new byte[sd.BinaryLength];sd.GetBinaryForm(result,0);
+        if(!SetKernelObjectSecurity(proc.Handle,4,result))throw new System.ComponentModel.Win32Exception();
+      }
+    }
     [STAThread] public static int Main(string[] args){
+      try{ProtectClient();}catch{MessageBox.Show("无法保护控制台进程，请检查工作账户和本机权限。","CǐD");return 17;}
 #if !CID_LAB
       try{Origin=ReadOrigin();}catch{
         if(args.Length==0||args[0]!="--self-test")MessageBox.Show("无法确定本机入口。请用安装向导检查本机端口。","CǐD");

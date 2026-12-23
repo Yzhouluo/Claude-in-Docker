@@ -100,6 +100,14 @@ $desk.Mounts+=New-CidFixtureBind '/run/secrets/worker_hosts'
 $desk.Mounts+=@{Type='bind';RW=$true;Source='C:\CIDWork\code';Destination='/workspace/code'}
 Assert-CidRuntimePolicy $desk $net hostrun
 Assert-CidDenied {Assert-CidRuntimePolicy $desk $net remote}
+$desk.Config.Env=@($binding,'CID_RELAY_SAFE=1')
+$desk.Mounts+=New-CidFixtureBind '/run/secrets/relay_verify'
+Assert-CidDenied {Assert-CidRuntimePolicy $desk $net combined}
+$desk.Config.Env+='CID_SSH_RELAY=1'
+Assert-CidRuntimePolicy $desk $net combined
+Assert-CidDenied {Assert-CidRuntimePolicy $desk $net remote}
+$desk.Config.Env=@($binding,'CID_RELAY_SAFE=0')
+$desk.Mounts=$desk.Mounts[0..($desk.Mounts.Count-2)]
 $desk.Mounts[-1].Source='C:\Users'
 Assert-CidDenied {Assert-CidRuntimePolicy $desk $net hostrun}
 'PASS local / remote / hostrun startup guards and unsafe runtime drift'

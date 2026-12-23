@@ -1,7 +1,6 @@
 Host cid-windows
     HostName 192.168.65.254
     User cid_hostrun
-    Port 22
     HostKeyAlias cid-windows
     UserKnownHostsFile /run/secrets/worker_hosts
     GlobalKnownHostsFile /dev/null
@@ -15,7 +14,10 @@ Host cid-windows
     BatchMode yes
     ForwardAgent no
     ClearAllForwardings yes
-    RequestTTY no
     ConnectTimeout 6
     ServerAliveInterval 15
     ServerAliveCountMax 3
+Match originalhost cid-windows !command "*"
+    RequestTTY yes
+    RemoteCommand powershell.exe -NoLogo -NoProfile -NoExit -Command "[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false); Import-Module PSReadLine; Set-PSReadLineOption -HistorySaveStyle SaveNothing; Set-Location C:\CIDWork\code"
+Host *
