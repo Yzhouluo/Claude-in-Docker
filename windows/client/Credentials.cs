@@ -21,7 +21,14 @@ namespace ClaudeInDocker {
         for(int i=0;i<3;i++)NodeManager(null,true,i);
         using(var w=new DesktopWindow()){
           w.Maintenance(true);w.Backups(null,true);
-          if(matrix)w.Dashboard(true,true,null,true);
+          if(matrix)w.Dashboard(true,true,true);
+        }
+      }
+      if(matrix){
+        using(var owner=new DesktopWindow())
+        using(var shell=new ConsoleHost(owner,null){ShowInTaskbar=false,Opacity=0}){
+          host=shell;
+          try{shell.ShowDialog();}finally{host=null;}
         }
       }
       return Environment.ExitCode;
@@ -60,7 +67,7 @@ namespace ClaudeInDocker {
     static void AccessCard(bool preview=false){
       string dir=Path.Combine(Root,"local",FolderName);
       bool remote=preview||File.Exists(Path.Combine(dir,"remote-password"));
-      using(var form=new ConsoleForm()){
+      var form=new ConsoleForm();{
         StyleDialog(form,"密码与验证器",662,467);
         LabelAt(form,"密码与验证器",24,12,420,39,16,Ink,true);
         LabelAt(form,"切换窗口时，密码会自动隐藏。",25,51,610,28,9.5f,Quiet);
@@ -106,7 +113,7 @@ namespace ClaudeInDocker {
         }
         var qr=ActionAt(form,"绑定验证器",24,359,190);
         var codes=ActionAt(form,"一次性恢复码",226,359,194);
-        var done=ActionAt(form,"完成",476,359,162,true);
+        var done=ActionAt(form,"返回概览",476,359,162,true);
         qr.Enabled=remote&&!preview&&File.Exists(Path.Combine(dir,"totp-qr.png"));
         codes.Enabled=remote&&!preview&&File.Exists(Path.Combine(dir,"recovery-codes"));
         Action<bool> openFactor=scan=>{
@@ -115,21 +122,26 @@ namespace ClaudeInDocker {
         };
         qr.Click+=delegate{openFactor(true);};
         codes.Click+=delegate{openFactor(false);};
-        done.Click+=delegate{form.Close();};form.CancelButton=done;
+        done.Click+=delegate{host.Back();};form.CancelButton=done;
         form.Deactivate+=delegate{foreach(var reset in hide)reset();};
         form.ResumeLayout(true);
         if(preview)PreviewDialog(form,"credentials");
-        form.ShowDialog();
+        Present(form);
       }
     }
     static void SecondFactor(Form owner,string dir,bool qr,bool preview=false){
-      using(var f=new ConsoleForm()){
+      var f=new ConsoleForm();{
         StyleDialog(f,qr?"绑定验证器":"一次性恢复码",446,442);
-        LabelAt(f,qr?"用验证器扫码绑定":"一次性恢复码",22,14,403,35,14,Ink,true);
+        LabelAt(f,qr?"用验证器扫码绑定":"一次性恢复码",22,14,286,35,14,Ink,true);
         LabelAt(f,"请勿转发。切换窗口后会自动关闭。",24,52,404,28,9,Quiet);
+        var back=ActionAt(f,"返回",326,13,96);
+        back.Click+=delegate{host.Back();};
         if(qr){
-          using(var source=preview?new Bitmap(300,300):Image.FromFile(Path.Combine(dir,"totp-qr.png")))
-            f.Controls.Add(new PictureBox{Left=73,Top=90,Width=300,Height=300,Image=new Bitmap(source),SizeMode=PictureBoxSizeMode.Zoom});
+          using(var source=preview?new Bitmap(300,300):Image.FromFile(Path.Combine(dir,"totp-qr.png"))){
+            var image=new Bitmap(source);
+            f.Controls.Add(new PictureBox{Left=73,Top=90,Width=300,Height=300,Image=image,SizeMode=PictureBoxSizeMode.Zoom});
+            f.Disposed+=delegate{image.Dispose();};
+          }
         }else{
           var box=new TextBox{Left=24,Top=89,Width=398,Height=286,ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Vertical,
             BackColor=Color.White,Font=new Font("Consolas",11),ShortcutsEnabled=false,Lines=preview?new[]{"example-only"}:File.ReadAllLines(Path.Combine(dir,"recovery-codes"))};
@@ -137,10 +149,9 @@ namespace ClaudeInDocker {
           var copy=ActionAt(f,"复制恢复码",24,388,398,true);
           copy.Click+=delegate{try{CopyPrivate(box.Text);copy.Text="已复制";}catch{copy.Text="复制失败，点击重试";}};
         }
-        f.Deactivate+=delegate{if(!f.IsDisposed && f.IsHandleCreated)f.BeginInvoke((Action)(()=>{if(!f.IsDisposed)f.Close();}));};
         f.ResumeLayout(true);
         if(preview)PreviewDialog(f,qr?"qr-layout":"codes-layout");
-        f.ShowDialog(owner);
+        Present(f,true);
       }
     }
     // Check actual native control rectangles. Never record text or credentials.
@@ -169,6 +180,7 @@ namespace ClaudeInDocker {
       }
     }
     static void PreviewDialog(Form f,string name){
+      if(host!=null)return;
       f.ShowInTaskbar=false;f.Opacity=0;
       f.Shown+=delegate{
         string dir=Path.Combine(Root,"local","qa");

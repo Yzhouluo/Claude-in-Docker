@@ -29,11 +29,12 @@ namespace ClaudeInDocker {
       readonly ContextMenuStrip menu=new ContextMenuStrip();
       readonly NotifyIcon tray=new NotifyIcon();
       readonly Icon logo=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-      readonly RegisteredWaitHandle[] listeners=new RegisteredWaitHandle[3];
+      readonly RegisteredWaitHandle[] listeners=new RegisteredWaitHandle[4];
       DesktopWindow desktop;
       IntPtr viewerHandle;
       Form dashboard;
       bool opening,exiting,finished;
+      string pendingRoute;
       public ClientSession(EventWaitHandle[] requests){
         dispatcher.CreateControl();
         menu.Items.Add("本机控制台",null,delegate{ShowConsole();});
@@ -57,7 +58,7 @@ namespace ClaudeInDocker {
         catch(InvalidOperationException){} // application already exited
       }
       public void Request(int kind){
-        if(kind==1)ShowConsole();else ShowDesktop(kind==2);
+        if(kind==3)ShowConsole("credentials");else if(kind==1)ShowConsole();else ShowDesktop(kind==2);
       }
       static void Raise(Form f){
         if(f.IsDisposed||!f.IsHandleCreated)return;
@@ -81,6 +82,7 @@ namespace ClaudeInDocker {
           if(reconnect||desktop.retry.Visible)await desktop.Connect();
         }
       }
+      public void CloseViewer(){if(desktop!=null)desktop.Close();}
       public void DesktopChanged(bool stopped){
         Post(delegate{
           if(desktop==null)return;
@@ -88,8 +90,7 @@ namespace ClaudeInDocker {
           else ShowDesktop(true);
         });
       }
-      // WinForms modal dialogs disable the other windows of their UI thread.
-      // Keep the console and all its dialogs on their own STA, even in fullscreen.
+      // Console operations never block the desktop WebView thread.
       public void ShowConsole(string page=null){
         if(exiting)return;
         if(dashboard!=null){
@@ -101,11 +102,11 @@ namespace ClaudeInDocker {
           });}catch(InvalidOperationException){}
           return;
         }
-        if(opening)return;
-        opening=true;
+        if(opening){if(page!=null)pendingRoute=page;return;}
+        pendingRoute=null;opening=true;
         var thread=new Thread(new ThreadStart(delegate{
           try{
-            using(var controller=new DesktopWindow{session=this})controller.Dashboard(true,false,page);
+            using(var controller=new DesktopWindow{session=this})controller.Unified(page);
           }catch(Exception){
             Post(()=>MessageBox.Show("无法打开本机控制台，请重新打开客户端。","CǐD",MessageBoxButtons.OK,MessageBoxIcon.Warning));
           }finally{
@@ -122,7 +123,11 @@ namespace ClaudeInDocker {
         if(h!=IntPtr.Zero&&!IsIconic(h)&&IsWindowEnabled(h))Native.SetForegroundWindow(h);
       }
       public void ConsoleReady(Form f){
-        Post(delegate{opening=false;dashboard=f;if(exiting)CloseConsole();});
+        Post(delegate{
+          opening=false;dashboard=f;
+          if(exiting)CloseConsole();
+          else if(pendingRoute!=null){var page=pendingRoute;pendingRoute=null;ShowConsole(page);}
+        });
       }
       public void PreferenceChanged(){Post(delegate{tray.Visible=KeepTray;Idle();});}
       void Idle(){
@@ -138,7 +143,6 @@ namespace ClaudeInDocker {
           Raise(f);
           Post(delegate{
             exiting=false;
-            MessageBox.Show("请先关闭控制台中的对话框，或等待正在执行的操作完成，再退出客户端。","CǐD",MessageBoxButtons.OK,MessageBoxIcon.Information);
           });
         });}catch(InvalidOperationException){}
       }
@@ -165,6 +169,7 @@ namespace ClaudeInDocker {
     static int StartSession(string[] args){
       // An unrecognized invocation must never take over a desktop session.
       int kind=1;
+      if(args.Length==1&&args[0]=="--access")kind=3;
       if(args.Length==1&&args[0]=="--desktop")kind=0;
       if(args.Length==1&&args[0]=="--connect")kind=2;
 #if CID_LAB
@@ -174,7 +179,7 @@ namespace ClaudeInDocker {
       using(var sha=SHA256.Create())
         id=MutexName+"."+BitConverter.ToString(sha.ComputeHash(Encoding.UTF8.GetBytes(AppDir.ToUpperInvariant())),0,10);
       // Fixed requests only. No window titles, process discovery, or command strings.
-      var requests=new EventWaitHandle[3];
+      var requests=new EventWaitHandle[4];
       try{
         for(int i=0;i<requests.Length;i++)requests[i]=new EventWaitHandle(false,EventResetMode.AutoReset,id+"."+i);
         bool owner;

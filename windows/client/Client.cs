@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.7.0.0")]
-[assembly:AssemblyFileVersion("1.7.0.0")]
+[assembly:AssemblyVersion("1.8.0.0")]
+[assembly:AssemblyFileVersion("1.8.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {
@@ -128,7 +128,7 @@ namespace ClaudeInDocker {
       Native.AppendMenu(m,0,(UIntPtr)MenuReconnect,"重新连接");
 #if !CID_LAB
       Native.AppendMenu(m,0,(UIntPtr)MenuAccess,"密码与验证器…");
-      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"检查与更新…");
+      Native.AppendMenu(m,0,(UIntPtr)MenuTools,"维护与更新…");
 #endif
       Native.AppendMenu(m,0,(UIntPtr)MenuLogout,"退出登录\tCtrl+Alt+Shift+L");
     }
@@ -193,6 +193,32 @@ namespace ClaudeInDocker {
         if(!Regex.IsMatch(data,@"\A[A-Za-z0-9_-]{43}\z"))throw new InvalidDataException();
         return data;
       }
+    }
+    static async Task<string> LocalLogin(){
+      return Origin+"/cid/login#ticket="+await Ticket()+"&replace=yes";
+    }
+    // Keep the cover in place across the ticket page and its redirect.
+    async Task EnterDesktop(){
+      view.Visible=false;status.Visible=true;status.Text="正在连接桌面…";
+      var core=view.CoreWebView2;
+      string url=await LocalLogin();
+      if(IsDisposed)return;
+      var done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+      EventHandler<CoreWebView2NavigationCompletedEventArgs> loaded=(sender,a)=>{
+        if(!a.IsSuccess){
+          if(a.WebErrorStatus!=CoreWebView2WebErrorStatus.OperationCanceled)done.TrySetResult(false);
+          return;
+        }
+        if(core.Source==Origin+"/"||core.Source==Origin+"/index.html")done.TrySetResult(true);
+      };
+      core.NavigationCompleted+=loaded;
+      try{
+        core.Navigate(url);
+        if(await Task.WhenAny(done.Task,Task.Delay(16000))!=done.Task||!await done.Task){
+          Fail("连接超时或凭据已失效，请重新连接。");return;
+        }
+        if(!IsDisposed){status.Visible=false;view.Visible=true;view.Focus();}
+      }finally{if(!IsDisposed)core.NavigationCompleted-=loaded;}
     }
     void Fail(string message){
       if(IsDisposed)return;
@@ -307,11 +333,7 @@ namespace ClaudeInDocker {
         if(issue!=null){Fail(issue);return;}
         status.Text="正在连接本机桌面…";
         if(view.CoreWebView2==null)await SetUp();
-        string ticket=await Ticket();
-        if(IsDisposed)return;
-        status.Visible=false;view.Visible=true;
-        view.CoreWebView2.Navigate(Origin+"/cid/login#ticket="+ticket+"&replace=yes");
-        view.Focus();
+        await EnterDesktop();
       }catch(WebView2RuntimeNotFoundException){Fail("请安装 Microsoft Edge WebView2 Runtime。");}
        catch(FileNotFoundException){Fail("本机组件不完整。请双击项目目录中的 Setup.cmd 检查安装。");}
        catch(Exception){Fail("连接失败。请检查 Docker Desktop 和代理节点，再重试。");}
@@ -347,11 +369,10 @@ namespace ClaudeInDocker {
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
         using(var w=new DesktopWindow())w.Backups(null,false,true);return Environment.ExitCode;
       }
-      if(args.Length==1 && args[0]=="--access"){Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);AccessCard();return 0;}
       if(args.Length==1&&(args[0]=="--console-preview"||args[0]=="--console-demo")){
         Directory.CreateDirectory(Path.Combine(Root,"local","qa"));
         Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-        using(var window=new DesktopWindow())window.Dashboard(true,true,null,args[0]=="--console-demo");
+        using(var window=new DesktopWindow())window.Dashboard(true,true,args[0]=="--console-demo");
         return Environment.ExitCode;
       }
       return StartSession(args);

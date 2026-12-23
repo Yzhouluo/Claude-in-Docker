@@ -33,9 +33,9 @@ namespace ClaudeInDocker {
       }
     }
     static void NodeManager(Form owner,bool preview=false,int initialMode=2){
-      using(var f=new ConsoleForm()){
-        StyleDialog(f,"代理节点",620,566);
-        LabelAt(f,"代理节点",24,11,214,40,16,Ink,true);
+      var f=new ConsoleForm();{
+        StyleDialog(f,"网络与代理",620,566);
+        LabelAt(f,"网络与代理",24,11,214,40,16,Ink,true);
         var state=LabelAt(f,"正在读取…",242,14,354,34,9,Quiet);
         state.TextAlign=ContentAlignment.MiddleRight;
         var saved=Card(f,24,62,572,101);
@@ -51,19 +51,31 @@ namespace ClaudeInDocker {
         LabelAt(card,"代理类型",17,44,262,22,9,Quiet);
         LabelAt(card,"节点名称",298,44,256,22,9,Quiet);
         var mode=Picker(card,"代理类型",16,70,268);
-        mode.Items.AddRange(new[]{"Windows 代理 · SOCKS5","独立代理 · SOCKS5","VLESS Reality 或 Trojan TLS"});
+        mode.Items.AddRange(new[]{"Windows 代理 · SOCKS5","独立代理 · SOCKS5","自动识别 · 链接或 JSON"});
         var alias=Entry(card,"节点名称",296,70,260,24);
         var title=LabelAt(card,"节点链接",17,115,538,23,9,Quiet);
-        var input=Entry(card,"节点链接",16,143,540,8192);
+        var input=Entry(card,"节点链接",16,143,434,32768);
+        var paste=ActionAt(card,"粘贴",462,143,94);
         var ipLabel=LabelAt(card,"固定 IPv4",17,189,539,23,9,Quiet);
         var ip=Entry(card,"固定 IPv4",16,218,242,15);
         var resolve=new CheckBox{Left=274,Top=218,Width=282,Height=38,Cursor=Cursors.Hand,ForeColor=Ink,Text="自动解析域名并固定 IP"};
         card.Controls.Add(resolve);
         var message=LabelAt(f,"",26,457,568,43,9,Quiet);
-        var cancel=ActionAt(f,"返回",24,505,110);
+        var cancel=ActionAt(f,"返回概览",24,505,110);
         var reload=ActionAt(f,"重新读取",146,505,112);
         var add=ActionAt(f,"保存并使用",422,505,174,true);
-        bool busy=false,offline=false,loaded=false;
+        Action pasteNode=delegate{
+          try{
+            string value=Clipboard.GetText().Trim();
+            if(value.Length==0||value.Length>input.MaxLength||Encoding.UTF8.GetByteCount(value)>38000){message.Text="请复制一个节点，内容过长时请只保留出站配置。";return;}
+            if(value.StartsWith("{"))value=value.Replace("\r"," ").Replace("\n"," ");
+            if(value.Contains("\n")||value.Contains("\r")){message.Text="请一次粘贴一个节点。";return;}
+            input.Text=value;input.ClearUndo();message.Text="";input.Focus();
+          }catch{message.Text="剪贴板暂不可用，请稍后重试。";}
+        };
+        paste.Click+=delegate{pasteNode();};
+        input.KeyDown+=(sender,e)=>{if(e.Control&&e.KeyCode==Keys.V){e.SuppressKeyPress=true;pasteNode();}};
+        bool writing=false,busy=false,offline=false,loaded=false;
         Action render=delegate{
           var row=list.SelectedItem as NodeRow;
           bool change=!busy&&offline&&loaded;
@@ -73,7 +85,7 @@ namespace ClaudeInDocker {
           warning.Text=row==null?"":row.kind=="Windows SOCKS5"?"出口跟随 Windows 代理规则，可能直连。":
             row.kind=="专用 SOCKS5"?"独立出口。SOCKS5 不加密，请使用可信网络。":"独立出口，不受 Windows 代理切换影响。";
           warning.ForeColor=row!=null&&row.kind.Contains("SOCKS")?Caution:Quiet;
-          if(row!=null&&!row.active)warning.Text="选中后点击「切换」，下次启动时生效。";
+          if(row!=null&&!row.active&&!row.kind.Contains("SOCKS"))warning.Text="点击「切换」，下次启动时生效。";
         };
         Action hint=delegate{
           ipLabel.Text=mode.SelectedIndex==0?"只连接本机的 SOCKS5 端口。请先开启代理。":
@@ -85,8 +97,8 @@ namespace ClaudeInDocker {
           input.UseSystemPasswordChar=!host;
           input.AccessibleName=host?"本机端口":"节点链接";
           ip.Parent.Visible=resolve.Visible=!host;
-          title.Text=host?"本机端口　例如 10808":socks?"节点链接　socks5:// 或 socks://":"节点链接　vless:// 或 trojan://";
-          note.Text=host?"出口跟随 Windows，可能直连":socks?"仅支持 TCP，账号和密码未经加密":"仅支持 TCP";
+          title.Text=host?"本机端口　例如 10808":socks?"节点链接　socks5:// 或 socks://":"节点链接或 sing-box 单节点 JSON";
+          note.Text=host?"出口跟随 Windows，可能直连":socks?"仅支持 TCP，账号和密码未经加密":"SS、VMess、VLESS、Trojan、SOCKS5";
           note.ForeColor=host||socks?Caution:Quiet;
           hint();
         };
@@ -94,10 +106,11 @@ namespace ClaudeInDocker {
         // Change dynamic captions only after the nested panels have scaled.
         f.ResumeLayout(true);
         mode.SelectedIndex=initialMode;
+        list.DropDownWidth=Math.Max(list.Width,TextRenderer.MeasureText(new string('宽',24)+" · Shadowsocks · 65535",list.Font).Width+40);
         list.SelectedIndexChanged+=delegate{render();};
         Func<object,string,bool,Task> update=async (request,success,adding)=>{
           if(busy)return;
-          busy=true;render();state.Text=request==null?"正在读取…":"正在保存…";message.Text="";message.ForeColor=Quiet;
+          writing=request!=null;busy=true;render();state.Text=request==null?"正在读取…":"正在保存…";message.Text="";message.ForeColor=Quiet;
           try{
             if(request!=null){
               var result=await NodeRequest(request);
@@ -110,19 +123,23 @@ namespace ClaudeInDocker {
               }
             }
             var data=await NodeRequest(new {action="list"});
+            if(f.IsDisposed)return;
             if(data.items==null)throw new IOException();
             offline=data.offline;loaded=true;
             list.Items.Clear();
             foreach(var item in data.items){list.Items.Add(item);if(item.active)list.SelectedItem=item;}
           }catch{
+            if(f.IsDisposed)return;
             loaded=offline=false;list.Items.Clear();
             message.Text="无法确认节点状态。请检查 Docker Desktop 后重新读取。";message.ForeColor=Color.Firebrick;
           }finally{
-            busy=false;
-            state.Text=!loaded?"暂时不可用":offline?"桌面已停止 · 可编辑":"只读 · 请先在控制台停止桌面";
-            state.ForeColor=offline?Green:Caution;
-            if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"桌面运行时只能查看节点。";
-            render();
+            writing=busy=false;
+            if(!f.IsDisposed){
+              state.Text=!loaded?"暂时不可用":offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
+              state.ForeColor=offline?Green:Caution;
+              if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面与启停」停止桌面，再切换或添加节点。";
+              render();
+            }
           }
         };
         Action<Control,string> invalid=(field,text)=>{message.Text=text;message.ForeColor=Color.Firebrick;field.Focus();};
@@ -139,20 +156,20 @@ namespace ClaudeInDocker {
         use.Click+=async delegate{if(!preview)await update(new {action="use",id=((NodeRow)list.SelectedItem).id},"已切换节点。启动桌面后生效。",false);};
         remove.Click+=async delegate{
           var row=(NodeRow)list.SelectedItem;
-          if(!preview&&MessageBox.Show(f,"移除「"+row.name+"」？移除后需要重新添加。","移除节点",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+          if(!preview&&await Ask("移除节点","确定移除「"+row.name+"」？移除后需要重新添加。"))
             await update(new {action="delete",id=row.id},"已移除节点。",false);
         };
         reload.Click+=async delegate{if(!preview)await update(null,null,false);};
-        cancel.Click+=delegate{f.Close();};f.CancelButton=cancel;
-        f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+        cancel.Click+=delegate{host.Back();};f.CancelButton=cancel;
+        f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(writing&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
         if(preview){
           loaded=true;offline=initialMode!=1;
           list.Items.Add(new NodeRow{active=true,name="默认节点",kind="VLESS Reality",port=8443});
           list.Items.Add(new NodeRow{name="办公室",kind="专用 SOCKS5",port=1080});
           list.SelectedIndex=0;
-          state.Text=offline?"桌面已停止 · 可编辑":"只读 · 请先在控制台停止桌面";
+          state.Text=offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
           state.ForeColor=offline?Green:Caution;
-          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"桌面运行时只能查看节点。";
+          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面与启停」停止桌面，再切换或添加节点。";
           if(initialMode==0){alias.Text="本机代理";input.Text="10808";}
           if(initialMode==2){input.Text="example-only";ip.Text="192.0.2.1";}
           f.Shown+=delegate{
@@ -173,7 +190,7 @@ namespace ClaudeInDocker {
           };
           PreviewDialog(f,"nodes-"+initialMode);
         }else f.Shown+=async delegate{await update(null,null,false);};
-        render();f.ShowDialog(owner);
+        render();Present(f);
       }
     }
   }

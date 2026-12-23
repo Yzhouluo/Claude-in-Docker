@@ -29,6 +29,8 @@ namespace ClaudeInDocker {
           if(!tray.Visible||!KeepTray)throw new Exception("default preference");
           await WaitUntil(()=>desktop!=null&&!desktop.busy&&desktop.view.Visible,"real desktop");
           var old=desktop;var handle=old.Handle;
+          if(old.view.CoreWebView2.Source!=Origin+"/"&&old.view.CoreWebView2.Source!=Origin+"/index.html")throw new Exception("ticket page visible");
+          write("PASS authenticated page visible after ticket redirect");
           old.OpenDashboard();
           await WaitUntil(()=>dashboard!=null,"open dashboard");
           Form control=dashboard;
@@ -40,18 +42,16 @@ namespace ClaudeInDocker {
           if(control!=dashboard)throw new Exception("duplicate console");
           IntPtr panel=(IntPtr)control.Invoke((Func<IntPtr>)(()=>control.Handle));
           ShowConsole("maintenance");
-          await WaitUntil(()=>!IsWindowEnabled(panel),"maintenance open");
+          await WaitUntil(()=>(bool)control.Invoke((Func<bool>)(()=>((ConsoleHost)control).Route=="maintenance")),"maintenance page");
+          if(!IsWindowEnabled(panel))throw new Exception("modal navigation");
           if(!IsWindowEnabled(handle))throw new Exception("maintenance disabled desktop");
           old.Activate();old.view.Focus();
           await WaitUntil(()=>old.view.ContainsFocus,"webview focus");
           string result=await old.view.CoreWebView2.ExecuteScriptAsync("window.location.origin");
           if(!result.Contains(Origin))throw new Exception("WebView");
           write("PASS singleton, desktop interactive during maintenance");
-          control.BeginInvoke((Action)delegate{
-            foreach(Form f in Application.OpenForms)
-              if(!f.InvokeRequired&&f.Text=="CǐD · 维护与更新"){f.Close();break;}
-          });
-          await WaitUntil(()=>IsWindowEnabled(panel),"close maintenance");
+          ShowConsole("home");
+          await WaitUntil(()=>(bool)control.Invoke((Func<bool>)(()=>((ConsoleHost)control).Route=="home")),"back to overview");
           old.Close();
           await WaitUntil(()=>desktop==null&&old.IsDisposed,"dispose desktop");
           if(!tray.Visible||dashboard!=control)throw new Exception("console closed with desktop");
@@ -75,7 +75,7 @@ namespace ClaudeInDocker {
           var another=dashboard;
           if(!IsWindowEnabled(desktop.Handle))throw new Exception("tray blocked desktop");
           Func<bool> toggle=delegate{
-            foreach(Control c in another.Controls)if(c is CheckBox){
+            foreach(Control c in another.Controls.Find("KeepTray",true))if(c is CheckBox){
               var box=(CheckBox)c;box.Checked=!box.Checked;return box.Checked;
             }
             throw new Exception("checkbox missing");

@@ -188,7 +188,7 @@ networks:
         'DOCKER_CONTEXT' {Fail 12 '请使用本机 Docker Desktop Linux 引擎。'}
         'STACK_CONFLICT' {Fail 14 '已有其他目录的 CǐD。请从原安装目录启动。'}
     }
-    if($step -eq 2){Fail 20 '请核对节点、固定公网 IPv4、网络解析及目录权限。支持 SOCKS5、VLESS Reality 和 Trojan TLS。'}
+    if($step -eq 2){Fail 20 '请核对节点、固定公网 IPv4、网络解析及目录权限。支持 SOCKS5、SS、VMess、VLESS 和 Trojan。'}
     if($step -eq 3){Fail 30 '下载或签名验证失败。检查 Windows 网络、Docker 镜像源和系统时间后重试。'}
     if($step -eq 4){Fail 40 '编译或客户端验证失败。请确认网络正常并安装 WebView2 Runtime。'}
     if($step -eq 5){Fail 50 '镜像构建失败。请查看 local\logs 下的构建日志，确认 Docker 空间与软件源。'}

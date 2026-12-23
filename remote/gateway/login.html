@@ -12,7 +12,7 @@ button{cursor:pointer;color:white;background:#1266c0;border:0;margin-top:22px;fo
 </style></head>
 <body><main><img src="/cid-icon.png" alt="CǐD" width="72" height="72">
 <h1>Claude-in-Docker <span style="color:#176fc4;font-size:.72em">CǐD</span></h1><p id="where">本机桌面</p>
-<form id="login"><input name="username" value="cid" autocomplete="username" hidden>
+<form id="login" hidden><input name="username" value="cid" autocomplete="username" hidden>
 <label>桌面密码<input id="pw" type="password" name="password" autocomplete="current-password" required autofocus maxlength="128"></label>
 <label id="factor" hidden>动态验证码或一次性恢复码<input id="code" name="otp" autocomplete="one-time-code" maxlength="64" spellcheck="false"></label>
 <button id="submitter">进入桌面</button><div role="alert" id="err"></div></form>
@@ -29,5 +29,8 @@ async function submit(data){
  }catch{err.textContent="无法连接到桌面。"}finally{btn.disabled=false}
 }
 form.addEventListener("submit",e=>{e.preventDefault();const data=new URLSearchParams(new FormData(form));if(form.dataset.replace)data.set("replace","yes");submit(data)});
-if(!remote && location.hash.startsWith("#ticket=")){const data=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);submit(data);}
+if(!remote && location.hash.startsWith("#ticket=")){const data=new URLSearchParams(location.hash.slice(1));history.replaceState(null,"",location.pathname);
+ document.getElementById("where").textContent="正在连接桌面…";
+ submit(data).then(()=>{if(err.textContent){form.hidden=false;document.getElementById("where").textContent="本机桌面";}});
+}else{form.hidden=false;}
 </script></body></html>

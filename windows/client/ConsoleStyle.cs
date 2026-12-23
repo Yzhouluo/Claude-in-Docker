@@ -33,6 +33,13 @@ namespace ClaudeInDocker {
       bool pending,arranging;
       Rectangle lastWork;
       int lastDpi;
+      internal void RefreshDisplay(){ApplyDisplay(false);}
+      internal void Conceal(){OnDeactivate(EventArgs.Empty);}
+      internal bool CanLeave(){
+        var args=new FormClosingEventArgs(CloseReason.UserClosing,false);
+        base.OnFormClosing(args);
+        return !args.Cancel;
+      }
       void Remember(Control parent){
         foreach(Control c in parent.Controls){
           items.Add(new Item{control=c,bounds=c.Bounds,padding=c.Padding,
@@ -83,8 +90,10 @@ namespace ClaudeInDocker {
           Size target=new Size(Math.Min(availW,canvas.Width+gutter)+frameW,Math.Min(availH,canvas.Height)+frameH);
           Rectangle area=new Rectangle(first?new Point(work.Left+(work.Width-target.Width)/2,
             work.Top+(work.Height-target.Height)/2):Location,target);
-          Bounds=InsideWorkArea(area,work);
-          MaximumSize=target;
+          if(TopLevel){
+            Bounds=InsideWorkArea(area,work);
+            MaximumSize=target;
+          }else Size=canvas;
           foreach(var item in items){
             Control c=item.control;
             if(c.IsDisposed)continue;
@@ -96,7 +105,7 @@ namespace ClaudeInDocker {
             c.Bounds=Rectangle.FromLTRB(x(r.Left),y(r.Top),x(r.Right),y(r.Bottom));
             if(c is EntryFrame)c.PerformLayout();
           }
-          AutoScroll=true;AutoScrollMinSize=canvas;
+          if(TopLevel){AutoScroll=true;AutoScrollMinSize=canvas;}
           lastDpi=dpi;lastWork=work;
         }finally{ResumeLayout(true);arranging=false;}
         Invalidate(true);

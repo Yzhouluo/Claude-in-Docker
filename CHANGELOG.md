@@ -1,5 +1,11 @@
 # 版本记录
 
+## [1.8.0](docs/releases/v1.8.0.md)
+
+Windows 控制台改用左侧导航。启停、网络与代理、密码与验证器、维护与更新、系统与备份共用一个窗口。桌面与网络网关保持双容器架构。
+
+首页增加默认浏览器入口。客户端自动连接时隐藏密码表单。节点导入新增 Shadowsocks、VMess TLS、VLESS TLS，支持粘贴单节点 JSON。
+
 ## [1.7.0](https://github.com/Yzhouluo/Claude-in-Docker/releases/tag/v1.7.0) · 2026-12-21
 
 [发行说明](docs/releases/v1.7.0.md) · [升级步骤](windows/README.md#升级整个-cǐd-版本) · [验收范围](docs/verification.md)

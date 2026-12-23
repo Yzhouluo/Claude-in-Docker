@@ -15,8 +15,8 @@ using System.Security.Principal;
 using System.Security.AccessControl;
 [assembly:AssemblyTitle("CǐD 安装向导")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
-[assembly:AssemblyVersion("1.7.0.0")]
-[assembly:AssemblyFileVersion("1.7.0.0")]
+[assembly:AssemblyVersion("1.8.0.0")]
+[assembly:AssemblyFileVersion("1.8.0.0")]
 namespace ClaudeInDocker {
 sealed class Setup : Form {
   static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
@@ -82,7 +82,7 @@ sealed class Setup : Form {
     Caption(this,34,111,640,34,"配置专用节点",22,true,heading);
     Caption(this,35,147,640,27,"仅开放本机入口。公网中转和 Windows SSH 需要单独启用。",14,false,sub);
     Add(this,entry,34,184,636,282,"");
-    Caption(entry,0,0,445,27,"SOCKS5 / VLESS Reality / Trojan TLS 链接",15,true);
+    Caption(entry,0,0,445,27,"节点链接或单节点 JSON",15,true);
     Box(entry,node,1,34,507);node.UseSystemPasswordChar=true;node.MaxLength=8192;
     node.ShortcutsEnabled=true;
     Btn(entry,file,519,34,116,40,"选择 JSON");

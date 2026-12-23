@@ -27,7 +27,12 @@ Windows 控制台的「网络代理 → 管理节点」可查看当前节点。�
 |---|---|---|
 | Windows 宿主机 SOCKS5 | 控制台填写监听端口，安装向导使用 `socks5://127.0.0.1:10808` 这样的链接 | 示例端口需按实际设置修改。出口随宿主机代理、分流和直连设置变化。Docker 必须能通过 host.docker.internal 访问该监听，勿为此关闭系统防火墙 |
 | 专用 SOCKS5 | `socks5://地址:端口` 或 `socks5://<用户名>:<密码>@<地址>:<端口>`，也接受 socks:// 和 Base64 用户信息 | 特殊字符需 URL 编码。SOCKS5 自身不加密认证信息，仅使用可信链路 |
-| 其他专用节点 | VLESS TCP Reality 或 Trojan TCP TLS 分享链接 | 仅接受支持的字段，不接受跳过 TLS 验证、自定义路由或外部脚本 |
+| Shadowsocks | SIP002 格式，用户信息使用 Base64 编码 | 支持 aes-128-gcm、aes-256-gcm、chacha20-ietf-poly1305，仅 TCP，不支持插件 |
+| VMess | Base64 编码的 JSON 分享链接 | TCP + TLS，alterId 为 0，需要合法的服务器域名 |
+| VLESS | TCP Reality 或 TCP TLS | TLS 模式不接受 Reality 参数或 flow |
+| Trojan | TCP TLS | 使用域名验证证书 |
+
+在「网络与代理」选择「自动识别」，粘贴一个链接或一份 sing-box 单节点 JSON。也可用「粘贴」读取多行 JSON。多节点订阅、WS、gRPC 和跳过证书验证不在支持范围内。填写节点名称，使用域名时选择加密解析或填写固定公网 IPv4。保存后下次启动生效。Windows 本机端口请使用专门的 Windows 代理选项。
 
 两种 SOCKS5 模式均只转发 TCP。DNS 仍在 TUN 中接管，经 SOCKS5 走 DoH。HTTP/3 和 UDP STUN 不可用。宿主机模式仅由网关从 Docker 的 hosts 映射中取出 IPv4，放行指定标记的网关套接字到这一个端口。桌面不能直接连接该端口。公网中转隔离继续生效。主机代理自身的转发与最终地址由其配置决定。
 

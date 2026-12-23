@@ -112,9 +112,11 @@ namespace ClaudeInDocker {
       return new Report(network?"网络检查未完成":"操作未完成",tip,1);
     }
     void Maintenance(bool preview=false,bool verify=false){
-      using(var f=new ConsoleForm())
-      using(var timer=new Timer{Interval=500})
-      using(var extra=new ContextMenuStrip()){
+      var f=new ConsoleForm();
+      var timer=new Timer{Interval=500};
+      var extra=new ContextMenuStrip();
+      f.Disposed+=delegate{timer.Dispose();extra.Dispose();};
+      {
         StyleDialog(f,"维护与更新",654,476);
         LabelAt(f,"维护与更新",24,13,368,39,16,Ink,true);
         var timestamp=LabelAt(f,"",417,19,212,28,9,Quiet);
@@ -160,8 +162,8 @@ namespace ClaudeInDocker {
         Func<int,Task> execute=async delegate(int index){
           if(running)return;
           bool apply=index==2||index==7;
-          if(apply&&MessageBox.Show(f,(index==2?"下载并验证更新后，将备份并重启桌面。":"将备份桌面并安装已准备的更新。")+
-            "\n这会关闭桌面应用并中断远程连接。已保存工作并继续吗？",f.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+          if(apply&&!await Ask("安装更新",(index==2?"下载并验证更新后，将备份并重启桌面。":"将备份桌面并安装已准备的更新。")+
+            "\n这会关闭桌面应用并中断远程连接。已保存工作并继续吗？"))return;
           note.Text=apply?"请保持 Docker Desktop 运行，等待切换完成。":"检查和准备不会关闭桌面。";
           running=true;select(index);
           timestamp.Text="正在开始…";elapsed.Restart();timer.Start();
@@ -193,13 +195,13 @@ namespace ClaudeInDocker {
               else if(index==2&&log.Contains("CID_ALREADY_CURRENT"))show(new Report("已是最新版本","已重新核对，无需安装或重启。"));
               else if(apply){
                 if(index==2&&!log.Contains("CID_UPDATED"))throw new InvalidDataException();
-                show(new Report("更新完成","桌面已重启。关闭面板后，已打开的桌面窗口会重新连接。"));f.Tag=true;
+                show(new Report("更新完成","桌面已重启，正在恢复连接。"));f.Tag=true;if(session!=null)session.DesktopChanged(false);
               }else show(new Report("更新已准备好","请先保存工作，再选择「更多操作 → 安装已准备的更新」。"));
             }
           }catch{show(Problem("",index==1));}
           finally{
             timer.Stop();timestamp.Text=DateTime.Now.ToString("HH:mm:ss")+"   ·   耗时 "+(int)elapsed.Elapsed.TotalSeconds+" 秒";
-            note.Text=f.Tag!=null?"已打开的桌面将在关闭面板后重连。":"检查不会安装软件或关闭桌面。";
+            note.Text=f.Tag!=null?"已请求重新连接桌面。":"检查不会安装软件或关闭桌面。";
             running=false;select(index);
           }
         };
@@ -249,8 +251,7 @@ namespace ClaudeInDocker {
           };
           PreviewDialog(f,"maintenance");
         }
-        if(Visible)f.ShowDialog(this);else f.ShowDialog();
-        if(f.Tag!=null&&session!=null)session.DesktopChanged(false);
+        Present(f);
       }
     }
   }

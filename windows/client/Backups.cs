@@ -96,8 +96,10 @@ namespace ClaudeInDocker {
     static string CountOrUnknown(int value){return value<0?"待检查":value.ToString("N0")+" 项";}
     static void HistoryDetail(Form owner,Snapshot point,bool preview=false){
       if(point==null||!point.valid)return;
-      using(var f=new ConsoleForm()){
+      var f=new ConsoleForm();{
         StyleDialog(f,"软件变更",550,432);
+        var back=ActionAt(f,"返回",425,15,98);
+        back.Click+=delegate{host.Back();};
         LabelAt(f,"软件变更",24,13,355,40,16,Ink,true);
         LabelAt(f,point.time+"    与当时的 Debian 基础镜像对比",25,56,500,28,9.2f,Quiet);
         var box=new Panel{Left=24,Top=98,Width=502,Height=262,BackColor=Color.White,Padding=new Padding(14)};
@@ -115,11 +117,11 @@ namespace ClaudeInDocker {
         f.Shown+=delegate{text.SelectionStart=0;text.ScrollToCaret();};
         f.ResumeLayout(true);
         if(preview)PreviewDialog(f,"packages");
-        f.ShowDialog(owner);
+        Present(f,true);
       }
     }
     bool Backups(Form owner,bool preview=false,bool livePreview=false){
-      using(var f=new ConsoleForm()){
+      var f=new ConsoleForm();{
         StyleDialog(f,"系统与备份",700,554);
         LabelAt(f,"系统与备份",24,13,440,38,16,Ink,true);
         LabelAt(f,"软件、配置和个人文件由当前 Windows 账户加密备份。",25,54,523,26,9.2f,Quiet);
@@ -197,8 +199,7 @@ namespace ClaudeInDocker {
               verb=="recover"?"检查上次中断的位置，完成恢复或回退到原版本。":
               verb=="preview"?"将备份桌面，在副本上试用新版，再返回原版本。":
                 "创建一份固定的系统和数据备份，验证后恢复原先的运行状态。";
-            if(MessageBox.Show(f,message+"\n\n这会关闭桌面应用，并中断远程连接。已保存工作并继续吗？",
-              f.Text,MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(!await Ask("系统与备份",message+"\n\n这会关闭桌面应用，并中断远程连接。已保存工作并继续吗？"))return;
           }
           working=true;mutating=verb!="status";unavailable=false;enable();
           info.Text=verb=="status"?"正在读取本机数据…":interrupts||verb=="verify"?"正在验证，请保持 Docker Desktop 运行。":"正在更新固定状态…";
@@ -222,6 +223,7 @@ namespace ClaudeInDocker {
             paint(actual,!interrupts&&pt!=null?pt.id:null);
             if(actual.pending){failed=true;note="上次更新中断。请先选择“继续恢复”。";}
             if(!actual.running)connect=false;
+            if(connect&&session!=null){session.DesktopChanged(false);connect=false;}
             if(note==null)note=!actual.desktop?"桌面缺失，请先选择恢复点。":
               !actual.running?"桌面未运行。仍可备份、校验和恢复。":
               actual.unprotected==true?"有未备份的系统改动，建议创建备份。":
@@ -252,7 +254,7 @@ namespace ClaudeInDocker {
           paint(new SnapshotState{desktop=true,running=true,filesSinceRebuild=12,packageChanges=3,gib=2.08,
             points=new[]{new Snapshot{id="20261220-093700-123abc",time="2026-12-20 17:37",reason="manual",valid=true,pinned=true,verified=true,gib=0.18,config=3,added=2,removed=1}}},null);
           info.Text="创建备份时会核对文件改动。";
-          HistoryDetail(null,pick(),true);
+          if(host==null)HistoryDetail(null,pick(),true);
           PreviewDialog(f,"backups");
         }else{
           if(livePreview){f.Opacity=0;f.ShowInTaskbar=false;}
@@ -273,7 +275,7 @@ namespace ClaudeInDocker {
             }
           };
         }
-        if(owner!=null)f.ShowDialog(owner);else f.ShowDialog();
+        Present(f);
         return connect;
       }
     }

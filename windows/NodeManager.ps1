@@ -5,14 +5,7 @@ $root=Split-Path $PSScriptRoot
 Set-Location -LiteralPath $root
 . ./windows/Tools.ps1
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
-function Get-NodeKind($o){
-    if($o.type -eq 'socks'){
-        if($o.server -ceq 'host.docker.internal'){return 'Windows SOCKS5'}
-        return '专用 SOCKS5'
-    }
-    if($o.type -eq 'trojan'){return 'Trojan TLS'}
-    return 'VLESS Reality'
-}
+function Get-NodeKind($o){return Get-CidProtocol $o}
 function Get-NodeId($o,$ip){
     $value=($o|ConvertTo-Json -Compress -Depth 15)+"/$ip"
     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($value))).Substring(0,24)
@@ -59,10 +52,12 @@ function Invoke-NodeManager($request){
         if($entries.Count -ge 32){return @{error='最多保存 32 个节点，请先移除不用的节点。'}}
         $label=([string]$request.label).Trim()
         if($label -notmatch '^[\p{L}\p{N} _.-]{1,24}$'){return @{error='名称请使用 1 到 24 个汉字、字母、数字或 . _ -。'}}
+        if($request.mode -eq 'link' -and $request.uri -match '^(?:https?://|hysteria2?://|hy2://|tuic://)'){return @{error='请使用单个 TCP 节点链接，不支持订阅地址或 UDP 隧道。'}}
+        if($request.uri -match '[?&]type=(ws|grpc|httpupgrade|xhttp)(&|#|$)'){return @{error='暂不支持此传输方式，请使用 TCP 节点。'}}
         try{$o=Read-CidEndpoint $request.uri}catch{return @{error='节点格式或参数无效，请核对协议、端口和认证信息。'}}
         $hostMode=$o.server -ceq 'host.docker.internal'
         if(($request.mode -eq 'host') -ne $hostMode -or ($request.mode -eq 'socks' -and $o.type -ne 'socks') -or
-          ($request.mode -eq 'link' -and $o.type -eq 'socks')){return @{error='代理类型不匹配。本机端口请选择 Windows 代理。'}}
+          ($request.mode -notin 'host','socks','link')){return @{error='代理类型不匹配。本机端口请选择 Windows 代理。'}}
         $ip=([string]$request.ip).Trim()
         if($hostMode){$ip=$o.server}
         elseif(Test-CidIPv4 $o.server){

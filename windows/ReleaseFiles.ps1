@@ -62,6 +62,6 @@ function Assert-CidPublicBytes([string]$Name,[byte[]]$Data,[string[]]$Markers){
     foreach($value in $Markers){
         if($value.Length -ge 7 -and ($search.Contains($value,[StringComparison]::OrdinalIgnoreCase) -or $text.Contains($value,[StringComparison]::OrdinalIgnoreCase))){throw "Private deployment marker found in $Name"}
     }
-    if($search -match '-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|(?:vless|trojan|socks5?)://[^/\s''"<>@]+@|otpauth://totp/[^\s?]+\?secret=[A-Z2-7]{16,}|(?:gh[pousr]_|github_pat_|sk-ant-)[a-zA-Z0-9_-]{18,}|ssh-(?:ed25519|rsa) [a-zA-Z0-9+/]{36,}|S-1-5-21-\d{7,}-\d{7,}|[a-z]:\\Users\\[^$\\\s]+\\'){throw "Secret or local identity in $Name"}
+    if($search -match '-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----|(?:ss|vmess)://[a-zA-Z0-9+/_=-]{24,}|(?:vless|trojan|ss|vmess|socks5?)://[^/\s''"<>@]+@|otpauth://totp/[^\s?]+\?secret=[A-Z2-7]{16,}|(?:gh[pousr]_|github_pat_|sk-ant-)[a-zA-Z0-9_-]{18,}|ssh-(?:ed25519|rsa) [a-zA-Z0-9+/]{36,}|S-1-5-21-\d{7,}-\d{7,}|[a-z]:\\Users\\[^$\\\s]+\\'){throw "Secret or local identity in $Name"}
     if($Name -ceq '.env.example' -and ($text -notmatch '(?m)^CID_RELAY_HOST=\r?$' -or $text -notmatch '(?m)^CID_RELAY_ADDRESS=\r?$' -or $text -match '(?m)^CID_RELAY_(HOST|ADDRESS)=\S')){throw 'Relay defaults must be empty'}
 }

@@ -95,23 +95,25 @@ namespace ClaudeInDocker {
         return lines;
       }
     }
-    void Dashboard(bool standalone,bool preview=false,string page=null,bool demo=false){
-      using(var f=new ConsoleForm())
-      using(var timer=new Timer{Interval=30000}){
-        StyleDialog(f,"本机控制台",616,543);
+    void Dashboard(bool standalone,bool preview=false,bool demo=false){
+      var f=new ConsoleForm();
+      var timer=new Timer{Interval=30000};
+      f.Disposed+=delegate{timer.Dispose();};
+      {
+        StyleDialog(f,"本机控制台",616,496);
         f.MinimizeBox=standalone;
         var ink=Ink;var muted=Quiet;var blue=Accent;
-        var logo=new PictureBox{Image=Icon.ToBitmap(),Left=24,Top=20,Width=44,Height=44,SizeMode=PictureBoxSizeMode.Zoom};
-        f.Controls.Add(logo);
-        LabelAt(f,"Claude-in-Docker",80,12,340,31,15,ink,true);
-        var mode=LabelAt(f,"本机控制台",81,45,325,23,9,muted);
-        var connect=ActionAt(f,"连接桌面",448,24,144,true);
+        LabelAt(f,"桌面与启停",24,8,270,37,16,ink,true);
+        var mode=LabelAt(f,"本机控制台",25,47,274,24,9,muted);
+        var browser=ActionAt(f,"浏览器打开",306,23,138);
+        browser.Name="OpenBrowser";
+        var connect=ActionAt(f,"连接桌面",454,23,138,true);
         var card=Card(f,24,81,568,192);
         var values=new Label[4];var names=new[]{"虚拟桌面","网络代理","登录密钥环","Windows 数据盘"};
         for(int i=0;i<4;i++){
           if(i>0)card.Controls.Add(new Panel{Left=18,Top=6+i*41,Height=1,Width=532,BackColor=Color.FromArgb(234,239,246)});
           LabelAt(card,names[i],18,11+i*41,120,32,9.5f,muted);
-          values[i]=LabelAt(card,"正在读取…",142,11+i*41,i==1?290:410,32,9.5f,ink,true);
+          values[i]=LabelAt(card,"正在读取…",142,11+i*41,i==1||i==2?290:410,32,9.5f,ink,true);
         }
         var nodes=ActionAt(card,"管理节点",444,51,106);
         nodes.Height=33;
@@ -120,13 +122,11 @@ namespace ClaudeInDocker {
         var stop=ActionAt(f,"停止",169,295,132);
         var restart=ActionAt(f,"重启",314,295,132);
         var refresh=ActionAt(f,"刷新状态",459,295,133);
-        var creds=ActionAt(f,"密码与验证器",24,349,132);
-        var ring=ActionAt(f,"密钥环设置",169,349,132);
-        var tools=ActionAt(f,"检查与更新",314,349,132);
-        var history=ActionAt(f,"系统与备份",459,349,133);
+        var ring=ActionAt(card,"解锁设置",444,92,106);
+        ring.Height=33;
         stop.ForeColor=Color.FromArgb(157,54,46);
-        var info=LabelAt(f,"正在获取桌面状态…",26,483,564,43,9,blue);
-        var preferences=Card(f,24,399,568,78);
+        var info=LabelAt(f,"正在获取桌面状态…",26,434,564,43,9,blue);
+        var preferences=Card(f,24,347,568,78);
         var winV=new CheckBox{Text="将文字和图片加入 Win+V 历史",Checked=IncludeHistory,
           Left=16,Top=39,Width=302,Height=32,ForeColor=ink,Cursor=Cursors.Hand};
         preferences.Controls.Add(winV);
@@ -135,9 +135,9 @@ namespace ClaudeInDocker {
         winV.CheckedChanged+=delegate{
           if(preview||savingHistory)return;
           try{SaveHistory(winV.Checked);}
-          catch{savingHistory=true;winV.Checked=IncludeHistory;savingHistory=false;MessageBox.Show(f,"无法保存 Win+V 设置。");}
+          catch{savingHistory=true;winV.Checked=IncludeHistory;savingHistory=false;info.Text="无法保存 Win+V 设置。";info.ForeColor=Color.Firebrick;}
         };
-        var keep=new CheckBox{Text="关闭窗口后驻留系统托盘",Checked=demo||KeepTray,Left=16,Top=7,Width=302,Height=32,
+        var keep=new CheckBox{Name="KeepTray",Text="关闭窗口后驻留系统托盘",Checked=demo||KeepTray,Left=16,Top=7,Width=302,Height=32,
           ForeColor=ink,Cursor=Cursors.Hand,UseVisualStyleBackColor=true,TabIndex=0};
         winV.TabIndex=1;
         preferences.Controls.Add(keep);
@@ -152,16 +152,17 @@ namespace ClaudeInDocker {
             if(session!=null)session.PreferenceChanged();
           }catch{
             reverting=true;keep.Checked=demo||KeepTray;reverting=false;trayText();
-            MessageBox.Show(f,"无法保存托盘设置，请检查本机目录的写入权限。","CǐD",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            info.Text="无法保存托盘设置。请检查目录的写入权限。";info.ForeColor=Color.Firebrick;
           }
         };
-        bool working=false,ready=false,changing=false,known=false,stopped=false;
+        bool openingBrowser=false,working=false,ready=false,changing=false,known=false,stopped=false;
         Action actions=delegate{
           start.Enabled=!working&&!ready;
           stop.Enabled=restart.Enabled=!working&&known&&!stopped;
           refresh.Enabled=ring.Enabled=!working;
           connect.Enabled=!changing;
-          tools.Enabled=nodes.Enabled=history.Enabled=!changing;
+          browser.Enabled=!working&&(ready||stopped);
+          nodes.Enabled=!changing;
         };
         actions();
         Func<string,Task> run=async op=>{
@@ -187,9 +188,9 @@ namespace ClaudeInDocker {
             ready=lines[0].Contains("正常")&&lines[1].Contains("正常");
             known=true;stopped=lines[0].StartsWith("已停止")&&lines[1].StartsWith("已停止");
             info.Text=op=="disable"?"已关闭自动解锁。下次启动时需手动解锁。":
-              ready?"F11 切换全屏　 ·　 Ctrl + Alt + Home 打开控制台":
-              stopped?"「启动」仅在后台运行。「启动并打开」会同时进入桌面。":"桌面尚未就绪，请稍后刷新。";
-            if(session!=null&&(op=="stop"||op=="restart"||op=="start"))session.DesktopChanged(op=="stop");
+              ready?"F11 全屏　·　Ctrl + Alt + Home 控制台　·　切换窗口会接管连接":
+              stopped?"选择客户端或浏览器可自动启动桌面。":"桌面尚未就绪，请稍后刷新。";
+            if(!openingBrowser&&session!=null&&(op=="stop"||op=="restart"||op=="start"))session.DesktopChanged(op=="stop");
             connect.Text=ready?"打开桌面":stopped?"启动并打开":"连接桌面";
           }catch{
             if(f.IsDisposed)return;
@@ -202,44 +203,43 @@ namespace ClaudeInDocker {
             if(!f.IsDisposed)actions();
           }
         };
-        nodes.Click+=async delegate{NodeManager(f);await run("status");};
+        nodes.Click+=delegate{if(!preview)host.Navigate("nodes");};
         start.Click+=async delegate{await run("start");};
-        stop.Click+=async delegate{if(Confirm(f,"停止桌面"))await run("stop");};
-        restart.Click+=async delegate{if(Confirm(f,"重启桌面"))await run("restart");};
+        stop.Click+=async delegate{if(await Confirm("停止桌面"))await run("stop");};
+        restart.Click+=async delegate{if(await Confirm("重启桌面"))await run("restart");};
         refresh.Click+=async delegate{await run("status");};
-        creds.Click+=delegate{AccessCard();};
-        tools.Click+=async delegate{Maintenance();if(!f.IsDisposed)await run("status");};
-        f.Tag=(Action<string>)delegate(string selected){
-          if(selected=="credentials")creds.PerformClick();
-          if(selected=="maintenance")tools.PerformClick();
-        };
-        history.Click+=async delegate{
-          if(Backups(f)){
-            if(session!=null)session.DesktopChanged(false);
-          }
-          await run("status");
-        };
         ring.Click+=async delegate{
           bool auto=File.Exists(Path.Combine(Root,"local",FolderName,"keyring.auto"));
           string msg=auto?"关闭自动解锁？\n请先在「密码与验证器」保存恢复密码。\n本次会话仍保持解锁。":
             "启动桌面并开启自动解锁？\nWindows 将为当前账户加密保存密钥。\n同一 Linux 用户的应用可访问已解锁的凭据。\n已有的手动密钥环会保留。";
-          if(MessageBox.Show(f,msg,"登录密钥环",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+          if(await Ask("登录密钥环",msg))
             await run(auto?"disable":"enable");
+        };
+        browser.Click+=async delegate{
+          if(preview||demo||working)return;
+          if(stopped){openingBrowser=true;try{await run("start");}finally{openingBrowser=false;}}
+          if(f.IsDisposed||!ready)return;
+          changing=working=true;actions();
+          try{
+            var url=await LocalLogin();
+            if(f.IsDisposed)return;
+            Process.Start(new ProcessStartInfo(url){UseShellExecute=true});
+            if(session!=null)session.Post(session.CloseViewer);
+            info.ForeColor=blue;info.Text="已请求默认浏览器打开桌面。原连接会断开。";
+          }catch{if(!f.IsDisposed){info.ForeColor=Color.Firebrick;info.Text="打开失败，请检查默认浏览器和桌面状态。";}}
+          finally{changing=working=false;if(!f.IsDisposed)actions();}
         };
         connect.Click+=delegate{
           if(session!=null)session.Post(()=>session.ShowDesktop(false));
         };
-        timer.Tick+=async delegate{if(!working&&Form.ActiveForm==f)await run("status");};
+        timer.Tick+=async delegate{if(!working&&f.Visible&&Form.ActiveForm==host)await run("status");};
         f.FormClosing+=delegate(object s,FormClosingEventArgs e){
           if(changing&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;
-          if(!e.Cancel&&session!=null&&e.CloseReason==CloseReason.UserClosing)session.ReturnFocus(f);
         };
         f.Shown+=async delegate{
-          if(session!=null)session.ConsoleReady(f);
-          if(page!=null)f.BeginInvoke((Action)delegate{((Action<string>)f.Tag)(page);});
           await run("status");
           if(f.IsDisposed||!f.Visible)return;
-          if(preview){
+          if(preview&&host==null){
             {
               // Draw only the status surface. Never render credentials.
               f.VerifyDisplay("console");AuditLayout(f,"console");
@@ -252,15 +252,12 @@ namespace ClaudeInDocker {
           }else timer.Start();
         };
         f.ResumeLayout(true);trayText();
-        if(preview){f.ShowInTaskbar=false;f.Opacity=0;}
-        if(session!=null)Application.Run(f);
-        else if(standalone)f.ShowDialog();else f.ShowDialog(this);
-
+        if(preview&&host==null){f.ShowInTaskbar=false;f.Opacity=0;}
+        Present(f);
       }
     }
-    static bool Confirm(Form f,string title){
-      return MessageBox.Show(f,title+"？\n请先保存工作。桌面应用将关闭，远程连接会断开。","CǐD",MessageBoxButtons.YesNo,
-        MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+    static Task<bool> Confirm(string title){
+      return Ask(title,"请先保存工作。桌面将停止，远程连接会断开。");
     }
   }
 }

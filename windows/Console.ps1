@@ -45,9 +45,9 @@ try{
     }elseif($Action -eq 'stop'){$desk,$edge=Get-CheckedPair}
     Format-ServiceState $desk
     $netText=(Format-ServiceState $edge) -replace '    ·    1 GiB 上限',''
-    $type=([IO.File]::ReadAllText("$dir/node.json")|ConvertFrom-Json).outbounds[0].type
+    $endpoint=([IO.File]::ReadAllText("$dir/node.json")|ConvertFrom-Json).outbounds[0]
     $kind=if([IO.File]::ReadAllLines("$dir/node.pin")[0] -ceq 'host.docker.internal'){'跟随宿主机代理'}
-          elseif($type -eq 'socks'){'专用 SOCKS5'}elseif($type -eq 'trojan'){'Trojan TLS'}else{'VLESS Reality'}
+          else{Get-CidProtocol $endpoint}
     "$netText  ·  $kind"
     $managed=Test-Path -LiteralPath "$dir/keyring.auto"
     if(!$managed){'手动解锁'}

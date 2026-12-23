@@ -41,8 +41,21 @@ try{
     Check ($e.items.Count -eq 3) 'Removal'
     $cfg=Get-Content "$store\node.json" -Raw|ConvertFrom-Json
     Check ($cfg.dns.servers[1].server -eq '9.9.9.9' -and $cfg.outbounds.Count -eq 1 -and $cfg.outbounds[0].routing_mark -eq 1933) 'DNS and mark'
+    $id=[guid]::NewGuid().ToString()
+    $ss='ss://'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('aes-256-gcm:fixtureSecret')).TrimEnd('=')+'@1.1.1.1:8833#demo'
+    $v=@{net='tcp';tls='tls';add='node.example';port=443;id=$id;aid='0';scy='auto'}
+    $vm='vmess://'+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($v|ConvertTo-Json -Compress)))
+    $vl='vless://'+$id+'@node.example:443?security=tls&type=tcp'
+    foreach($case in @(@($ss,'Shadowsocks'),@($vm,'VMess TLS'),@($vl,'VLESS TLS'))){
+        $o=Read-CidEndpoint $case[0]
+        $again=Read-CidEndpoint ($o|ConvertTo-Json -Depth 10)
+        Check ((Get-CidProtocol $again) -eq $case[1]) 'Protocol roundtrip'
+        $view=Apply-Profile @{action='add';mode='link';label='test';uri=$case[0];ip='1.1.1.1'}
+        Check (($view.items|Where-Object active).kind -eq $case[1]) 'Selected protocol'
+    }
+    $null=Apply-Profile @{action='use';id=$first}
     $before=(Get-FileHash "$store\node.json").Hash
-    foreach($bad in 'socks5://10.0.0.1:1080','socks://localhost:2375',('socks5://'+'user@8.8.8.8:1080'),'socks://1.1.1.1:1234?direct=1',('trojan://'+'dummy@site.example:443?allowInsecure=1'),'http://site.example:80'){
+    foreach($bad in ($ss.Split('#')[0]+'?plugin=test'),($vl+'&allowInsecure=1'),($vm+'??'),($vl.Replace('tcp','ws')),'socks5://10.0.0.1:1080','socks://localhost:2375',('socks5://'+'user@8.8.8.8:1080'),'socks://1.1.1.1:1234?direct=1',('trojan://'+'dummy@site.example:443?allowInsecure=1'),'http://site.example:80'){
         $failed=$false
         try{$null=Read-CidEndpoint $bad}catch{$failed=$true}
         Check $failed 'Unexpected accepted endpoint'
