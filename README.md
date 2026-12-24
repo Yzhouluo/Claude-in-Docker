@@ -14,7 +14,7 @@
 
 ## 开始使用
 
-> **v1.11.0** 安装时可选 Debian 时区，默认 UTC。已有安装可在完整升级后，通过[网络代理 → 桌面时区](windows/README.md#桌面时区)修改。新安装按下面步骤操作。已有桌面请先阅读[原目录升级步骤](windows/README.md#升级整个-cǐd-版本)，保留 `.env` 与 `local/`。[查看本版变化](docs/releases/v1.11.0.md)
+> **v1.11.0** 安装时可搜索中英文城市或地区选择 Debian 时区，默认 UTC。已有安装可在完整升级后，通过[网络代理 → 桌面时区](windows/README.md#桌面时区)修改。新安装按下面步骤操作。已有桌面请先阅读[原目录升级步骤](windows/README.md#升级整个-cǐd-版本)，保留 `.env` 与 `local/`。[查看本版变化](docs/releases/v1.11.0.md)
 
 1. 准备 Windows x64、使用 WSL 2 Linux 引擎的 [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。先确认 Docker 正常运行。显卡可以选用 NVIDIA，也可以选 CPU 模式。
 2. 选择有权使用的 SOCKS5、Shadowsocks、VMess TLS、VLESS TLS / Reality 或 Trojan TLS 节点。专用节点使用固定公网 IPv4，向导可按需加密解析一次。也可使用 Windows 本机 SOCKS5，出口将随宿主机代理变化，可能直连。

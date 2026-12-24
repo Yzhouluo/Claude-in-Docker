@@ -1,0 +1,419 @@
+Etc/UTC|协调世界时|未知地区|Unknown Region|ZZ|协调世界时 世界标准时间 GMT UTC
+America/Los_Angeles|洛杉矶|美国|United States|US|洛杉矶 加州 加利福尼亚 旧金山 西雅图 美西 太平洋 California LA PST PDT Pacific San Francisco Seattle
+America/New_York|纽约|美国|United States|US|纽约 美东 华盛顿 Eastern EST EDT NYC
+America/Chicago|芝加哥|美国|United States|US|芝加哥 中部 Central
+America/Denver|丹佛|美国|United States|US|丹佛 Mountain
+Asia/Shanghai|上海|中国|China|CN|上海 北京 中国大陆 北京时间 Beijing Shenzhen 广州 深圳
+Asia/Hong_Kong|香港|中国香港特别行政区|Hong Kong SAR China|HK|香港 HK
+Asia/Tokyo|东京|日本|Japan|JP|东京 日本
+Asia/Singapore|新加坡|新加坡|Singapore|SG|新加坡
+Europe/London|伦敦|英国|United Kingdom|GB|伦敦 英国 UK
+Africa/Abidjan|阿比让|科特迪瓦|Côte d’Ivoire|CI|
+Africa/Accra|阿克拉|加纳|Ghana|GH|
+Africa/Addis_Ababa|亚的斯亚贝巴|埃塞俄比亚|Ethiopia|ET|
+Africa/Algiers|阿尔及尔|阿尔及利亚|Algeria|DZ|
+Africa/Asmara|阿斯马拉|厄立特里亚|Eritrea|ER|
+Africa/Bamako|巴马科|马里|Mali|ML|
+Africa/Bangui|班吉|中非共和国|Central African Republic|CF|
+Africa/Banjul|班珠尔|冈比亚|Gambia|GM|
+Africa/Bissau|比绍|几内亚比绍|Guinea-Bissau|GW|
+Africa/Blantyre|布兰太尔|马拉维|Malawi|MW|
+Africa/Brazzaville|布拉柴维尔|刚果（布）|Congo - Brazzaville|CG|
+Africa/Bujumbura|布琼布拉|布隆迪|Burundi|BI|
+Africa/Cairo|开罗|埃及|Egypt|EG|
+Africa/Casablanca|卡萨布兰卡|摩洛哥|Morocco|MA|
+Africa/Ceuta|休达|西班牙|Spain|ES|
+Africa/Conakry|科纳克里|几内亚|Guinea|GN|
+Africa/Dakar|达喀尔|塞内加尔|Senegal|SN|
+Africa/Dar_es_Salaam|达累斯萨拉姆|坦桑尼亚|Tanzania|TZ|
+Africa/Djibouti|吉布提|吉布提|Djibouti|DJ|
+Africa/Douala|杜阿拉|喀麦隆|Cameroon|CM|
+Africa/El_Aaiun|阿尤恩|西撒哈拉|Western Sahara|EH|
+Africa/Freetown|弗里敦|塞拉利昂|Sierra Leone|SL|
+Africa/Gaborone|哈博罗内|博茨瓦纳|Botswana|BW|
+Africa/Harare|哈拉雷|津巴布韦|Zimbabwe|ZW|
+Africa/Johannesburg|约翰内斯堡|南非|South Africa|ZA|
+Africa/Juba|朱巴|南苏丹|South Sudan|SS|
+Africa/Kampala|坎帕拉|乌干达|Uganda|UG|
+Africa/Khartoum|喀土穆|苏丹|Sudan|SD|
+Africa/Kigali|基加利|卢旺达|Rwanda|RW|
+Africa/Kinshasa|金沙萨|刚果（金）|Congo - Kinshasa|CD|
+Africa/Lagos|拉各斯|尼日利亚|Nigeria|NG|
+Africa/Libreville|利伯维尔|加蓬|Gabon|GA|
+Africa/Lome|洛美|多哥|Togo|TG|
+Africa/Luanda|罗安达|安哥拉|Angola|AO|
+Africa/Lubumbashi|卢本巴希|刚果（金）|Congo - Kinshasa|CD|
+Africa/Lusaka|卢萨卡|赞比亚|Zambia|ZM|
+Africa/Malabo|马拉博|赤道几内亚|Equatorial Guinea|GQ|
+Africa/Maputo|马普托|莫桑比克|Mozambique|MZ|
+Africa/Maseru|马塞卢|莱索托|Lesotho|LS|
+Africa/Mbabane|姆巴巴纳|斯威士兰|Eswatini|SZ|
+Africa/Mogadishu|摩加迪沙|索马里|Somalia|SO|
+Africa/Monrovia|蒙罗维亚|利比里亚|Liberia|LR|
+Africa/Nairobi|内罗毕|肯尼亚|Kenya|KE|
+Africa/Ndjamena|恩贾梅纳|乍得|Chad|TD|
+Africa/Niamey|尼亚美|尼日尔|Niger|NE|
+Africa/Nouakchott|努瓦克肖特|毛里塔尼亚|Mauritania|MR|
+Africa/Ouagadougou|瓦加杜古|布基纳法索|Burkina Faso|BF|
+Africa/Porto-Novo|波多诺伏|贝宁|Benin|BJ|
+Africa/Sao_Tome|圣多美|圣多美和普林西比|São Tomé & Príncipe|ST|
+Africa/Tripoli|的黎波里|利比亚|Libya|LY|
+Africa/Tunis|突尼斯|突尼斯|Tunisia|TN|
+Africa/Windhoek|温得和克|纳米比亚|Namibia|NA|
+America/Adak|埃达克|美国|United States|US|
+America/Anchorage|安克雷奇|美国|United States|US|
+America/Anguilla|安圭拉|安圭拉|Anguilla|AI|
+America/Antigua|安提瓜|安提瓜和巴布达|Antigua & Barbuda|AG|
+America/Araguaina|阿拉瓜伊纳|巴西|Brazil|BR|
+America/Argentina/Buenos_Aires|布宜诺斯艾利斯|阿根廷|Argentina|AR|
+America/Argentina/Catamarca|卡塔马卡|阿根廷|Argentina|AR|
+America/Argentina/Cordoba|科尔多瓦|阿根廷|Argentina|AR|
+America/Argentina/Jujuy|胡胡伊|阿根廷|Argentina|AR|
+America/Argentina/La_Rioja|拉里奥哈|阿根廷|Argentina|AR|
+America/Argentina/Mendoza|门多萨|阿根廷|Argentina|AR|
+America/Argentina/Rio_Gallegos|里奥加耶戈斯|阿根廷|Argentina|AR|
+America/Argentina/Salta|萨尔塔|阿根廷|Argentina|AR|
+America/Argentina/San_Juan|圣胡安|阿根廷|Argentina|AR|
+America/Argentina/San_Luis|圣路易斯|阿根廷|Argentina|AR|
+America/Argentina/Tucuman|图库曼|阿根廷|Argentina|AR|
+America/Argentina/Ushuaia|乌斯怀亚|阿根廷|Argentina|AR|
+America/Aruba|阿鲁巴|阿鲁巴|Aruba|AW|
+America/Asuncion|亚松森|巴拉圭|Paraguay|PY|
+America/Atikokan|阿蒂科肯|加拿大|Canada|CA|
+America/Bahia|巴伊亚|巴西|Brazil|BR|
+America/Bahia_Banderas|巴伊亚班德拉斯|墨西哥|Mexico|MX|
+America/Barbados|巴巴多斯|巴巴多斯|Barbados|BB|
+America/Belem|贝伦|巴西|Brazil|BR|
+America/Belize|伯利兹|伯利兹|Belize|BZ|
+America/Blanc-Sablon|布兰克萨布隆|加拿大|Canada|CA|
+America/Boa_Vista|博阿维斯塔|巴西|Brazil|BR|
+America/Bogota|波哥大|哥伦比亚|Colombia|CO|
+America/Boise|博伊西|美国|United States|US|
+America/Cambridge_Bay|剑桥湾|加拿大|Canada|CA|
+America/Campo_Grande|大坎普|巴西|Brazil|BR|
+America/Cancun|坎昆|墨西哥|Mexico|MX|
+America/Caracas|加拉加斯|委内瑞拉|Venezuela|VE|
+America/Cayenne|卡宴|法属圭亚那|French Guiana|GF|
+America/Cayman|开曼|开曼群岛|Cayman Islands|KY|
+America/Chihuahua|奇瓦瓦|墨西哥|Mexico|MX|
+America/Ciudad_Juarez|华雷斯城|墨西哥|Mexico|MX|
+America/Costa_Rica|哥斯达黎加|哥斯达黎加|Costa Rica|CR|
+America/Coyhaique|科伊艾克|智利|Chile|CL|
+America/Creston|克雷斯顿|加拿大|Canada|CA|
+America/Cuiaba|库亚巴|巴西|Brazil|BR|
+America/Curacao|库拉索|库拉索|Curaçao|CW|
+America/Danmarkshavn|丹马沙文|格陵兰|Greenland|GL|
+America/Dawson|道森|加拿大|Canada|CA|
+America/Dawson_Creek|道森克里克|加拿大|Canada|CA|
+America/Detroit|底特律|美国|United States|US|
+America/Dominica|多米尼加|多米尼克|Dominica|DM|
+America/Edmonton|埃德蒙顿|加拿大|Canada|CA|
+America/Eirunepe|依伦尼贝|巴西|Brazil|BR|
+America/El_Salvador|萨尔瓦多|萨尔瓦多|El Salvador|SV|
+America/Fort_Nelson|纳尔逊堡|加拿大|Canada|CA|
+America/Fortaleza|福塔雷萨|巴西|Brazil|BR|
+America/Glace_Bay|格莱斯贝|加拿大|Canada|CA|
+America/Goose_Bay|古斯湾|加拿大|Canada|CA|
+America/Grand_Turk|大特克|特克斯和凯科斯群岛|Turks & Caicos Islands|TC|
+America/Grenada|格林纳达|格林纳达|Grenada|GD|
+America/Guadeloupe|瓜德罗普|瓜德罗普|Guadeloupe|GP|
+America/Guatemala|危地马拉|危地马拉|Guatemala|GT|
+America/Guayaquil|瓜亚基尔|厄瓜多尔|Ecuador|EC|
+America/Guyana|圭亚那|圭亚那|Guyana|GY|
+America/Halifax|哈利法克斯|加拿大|Canada|CA|
+America/Havana|哈瓦那|古巴|Cuba|CU|
+America/Hermosillo|埃莫西约|墨西哥|Mexico|MX|
+America/Indiana/Indianapolis|印第安纳波利斯|美国|United States|US|
+America/Indiana/Knox|印第安纳州诺克斯|美国|United States|US|
+America/Indiana/Marengo|印第安纳州马伦戈|美国|United States|US|
+America/Indiana/Petersburg|印第安纳州彼得斯堡|美国|United States|US|
+America/Indiana/Tell_City|印第安纳州特尔城|美国|United States|US|
+America/Indiana/Vevay|印第安纳州维维市|美国|United States|US|
+America/Indiana/Vincennes|印第安纳州温森斯|美国|United States|US|
+America/Indiana/Winamac|印第安纳州威纳马克|美国|United States|US|
+America/Inuvik|伊努维克|加拿大|Canada|CA|
+America/Iqaluit|伊魁特|加拿大|Canada|CA|
+America/Jamaica|牙买加|牙买加|Jamaica|JM|
+America/Juneau|朱诺|美国|United States|US|
+America/Kentucky/Louisville|路易斯维尔|美国|United States|US|
+America/Kentucky/Monticello|肯塔基州蒙蒂塞洛|美国|United States|US|
+America/Kralendijk|克拉伦代克|荷属加勒比区|Caribbean Netherlands|BQ|
+America/La_Paz|拉巴斯|玻利维亚|Bolivia|BO|
+America/Lima|利马|秘鲁|Peru|PE|
+America/Lower_Princes|下太子区|荷属圣马丁|Sint Maarten|SX|
+America/Maceio|马塞约|巴西|Brazil|BR|
+America/Managua|马那瓜|尼加拉瓜|Nicaragua|NI|
+America/Manaus|马瑙斯|巴西|Brazil|BR|
+America/Marigot|马里戈特|法属圣马丁|St. Martin|MF|
+America/Martinique|马提尼克|马提尼克|Martinique|MQ|
+America/Matamoros|马塔莫罗斯|墨西哥|Mexico|MX|
+America/Mazatlan|马萨特兰|墨西哥|Mexico|MX|
+America/Menominee|梅诺米尼|美国|United States|US|
+America/Merida|梅里达|墨西哥|Mexico|MX|
+America/Metlakatla|梅特拉卡特拉|美国|United States|US|
+America/Mexico_City|墨西哥城|墨西哥|Mexico|MX|
+America/Miquelon|密克隆|圣皮埃尔和密克隆群岛|St. Pierre & Miquelon|PM|
+America/Moncton|蒙克顿|加拿大|Canada|CA|
+America/Monterrey|蒙特雷|墨西哥|Mexico|MX|
+America/Montevideo|蒙得维的亚|乌拉圭|Uruguay|UY|
+America/Montserrat|蒙特塞拉特|蒙特塞拉特|Montserrat|MS|
+America/Nassau|拿骚|巴哈马|Bahamas|BS|
+America/Nome|诺姆|美国|United States|US|
+America/Noronha|洛罗尼亚|巴西|Brazil|BR|
+America/North_Dakota/Beulah|北达科他州比尤拉|美国|United States|US|
+America/North_Dakota/Center|北达科他州申特|美国|United States|US|
+America/North_Dakota/New_Salem|北达科他州新塞勒姆|美国|United States|US|
+America/Nuuk|努克|格陵兰|Greenland|GL|
+America/Ojinaga|奥希纳加|墨西哥|Mexico|MX|
+America/Panama|巴拿马|巴拿马|Panama|PA|
+America/Paramaribo|帕拉马里博|苏里南|Suriname|SR|
+America/Phoenix|凤凰城|美国|United States|US|
+America/Port_of_Spain|西班牙港|特立尼达和多巴哥|Trinidad & Tobago|TT|
+America/Port-au-Prince|太子港|海地|Haiti|HT|
+America/Porto_Velho|波多韦柳|巴西|Brazil|BR|
+America/Puerto_Rico|波多黎各|波多黎各|Puerto Rico|PR|
+America/Punta_Arenas|蓬塔阿雷纳斯|智利|Chile|CL|
+America/Rankin_Inlet|兰今湾|加拿大|Canada|CA|
+America/Recife|累西腓|巴西|Brazil|BR|
+America/Regina|里贾纳|加拿大|Canada|CA|
+America/Resolute|雷索卢特|加拿大|Canada|CA|
+America/Rio_Branco|里奥布郎库|巴西|Brazil|BR|
+America/Santarem|圣塔伦|巴西|Brazil|BR|
+America/Santiago|圣地亚哥|智利|Chile|CL|
+America/Santo_Domingo|圣多明各|多米尼加共和国|Dominican Republic|DO|
+America/Sao_Paulo|圣保罗|巴西|Brazil|BR|
+America/Scoresbysund|斯科列斯比桑德|格陵兰|Greenland|GL|
+America/Sitka|锡特卡|美国|United States|US|
+America/St_Barthelemy|圣巴泰勒米岛|圣巴泰勒米|St. Barthélemy|BL|
+America/St_Johns|圣约翰斯|加拿大|Canada|CA|
+America/St_Kitts|圣基茨|圣基茨和尼维斯|St. Kitts & Nevis|KN|
+America/St_Lucia|圣卢西亚|圣卢西亚|St. Lucia|LC|
+America/St_Thomas|圣托马斯|美属维尔京群岛|U.S. Virgin Islands|VI|
+America/St_Vincent|圣文森特|圣文森特和格林纳丁斯|St. Vincent & Grenadines|VC|
+America/Swift_Current|斯威夫特卡伦特|加拿大|Canada|CA|
+America/Tegucigalpa|特古西加尔巴|洪都拉斯|Honduras|HN|
+America/Thule|图勒|格陵兰|Greenland|GL|
+America/Tijuana|蒂华纳|墨西哥|Mexico|MX|
+America/Toronto|多伦多|加拿大|Canada|CA|
+America/Tortola|托尔托拉|英属维尔京群岛|British Virgin Islands|VG|
+America/Vancouver|温哥华|加拿大|Canada|CA|
+America/Whitehorse|怀特霍斯|加拿大|Canada|CA|
+America/Winnipeg|温尼伯|加拿大|Canada|CA|
+America/Yakutat|亚库塔特|美国|United States|US|
+Antarctica/Casey|卡塞|南极洲|Antarctica|AQ|
+Antarctica/Davis|戴维斯|南极洲|Antarctica|AQ|
+Antarctica/DumontDUrville|迪蒙·迪维尔|南极洲|Antarctica|AQ|
+Antarctica/Macquarie|麦夸里岛|澳大利亚|Australia|AU|
+Antarctica/Mawson|莫森|南极洲|Antarctica|AQ|
+Antarctica/McMurdo|麦克默多|南极洲|Antarctica|AQ|
+Antarctica/Palmer|帕尔默|南极洲|Antarctica|AQ|
+Antarctica/Rothera|罗瑟拉|南极洲|Antarctica|AQ|
+Antarctica/Syowa|昭和|南极洲|Antarctica|AQ|
+Antarctica/Troll|特罗尔|世界|world|001|
+Antarctica/Vostok|沃斯托克|南极洲|Antarctica|AQ|
+Arctic/Longyearbyen|朗伊尔城|斯瓦尔巴和扬马延|Svalbard & Jan Mayen|SJ|
+Asia/Aden|亚丁|也门|Yemen|YE|
+Asia/Almaty|阿拉木图|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Amman|安曼|约旦|Jordan|JO|
+Asia/Anadyr|阿纳德尔|俄罗斯|Russia|RU|
+Asia/Aqtau|阿克套|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Aqtobe|阿克托别|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Ashgabat|阿什哈巴德|土库曼斯坦|Turkmenistan|TM|
+Asia/Atyrau|阿特劳|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Baghdad|巴格达|伊拉克|Iraq|IQ|
+Asia/Bahrain|巴林|巴林|Bahrain|BH|
+Asia/Baku|巴库|阿塞拜疆|Azerbaijan|AZ|
+Asia/Bangkok|曼谷|泰国|Thailand|TH|
+Asia/Barnaul|巴尔瑙尔|俄罗斯|Russia|RU|
+Asia/Beirut|贝鲁特|黎巴嫩|Lebanon|LB|
+Asia/Bishkek|比什凯克|吉尔吉斯斯坦|Kyrgyzstan|KG|
+Asia/Brunei|文莱|文莱|Brunei|BN|
+Asia/Chita|赤塔|俄罗斯|Russia|RU|
+Asia/Colombo|科伦坡|斯里兰卡|Sri Lanka|LK|
+Asia/Damascus|大马士革|叙利亚|Syria|SY|
+Asia/Dhaka|达卡|孟加拉国|Bangladesh|BD|
+Asia/Dili|帝力|东帝汶|Timor-Leste|TL|
+Asia/Dubai|迪拜|阿拉伯联合酋长国|United Arab Emirates|AE|
+Asia/Dushanbe|杜尚别|塔吉克斯坦|Tajikistan|TJ|
+Asia/Famagusta|法马古斯塔|塞浦路斯|Cyprus|CY|
+Asia/Gaza|加沙|巴勒斯坦领土|Palestinian Territories|PS|
+Asia/Hebron|希伯伦|巴勒斯坦领土|Palestinian Territories|PS|
+Asia/Ho_Chi_Minh|胡志明市|越南|Vietnam|VN|
+Asia/Hovd|科布多|蒙古|Mongolia|MN|
+Asia/Irkutsk|伊尔库茨克|俄罗斯|Russia|RU|
+Asia/Jakarta|雅加达|印度尼西亚|Indonesia|ID|
+Asia/Jayapura|查亚普拉|印度尼西亚|Indonesia|ID|
+Asia/Jerusalem|耶路撒冷|以色列|Israel|IL|
+Asia/Kabul|喀布尔|阿富汗|Afghanistan|AF|
+Asia/Kamchatka|堪察加|俄罗斯|Russia|RU|
+Asia/Karachi|卡拉奇|巴基斯坦|Pakistan|PK|
+Asia/Kathmandu|加德满都|尼泊尔|Nepal|NP|
+Asia/Khandyga|汉德加|俄罗斯|Russia|RU|
+Asia/Kolkata|加尔各答|印度|India|IN|
+Asia/Krasnoyarsk|克拉斯诺亚尔斯克|俄罗斯|Russia|RU|
+Asia/Kuala_Lumpur|吉隆坡|马来西亚|Malaysia|MY|
+Asia/Kuching|古晋|马来西亚|Malaysia|MY|
+Asia/Kuwait|科威特|科威特|Kuwait|KW|
+Asia/Macau|澳门|中国澳门特别行政区|Macao SAR China|MO|
+Asia/Magadan|马加丹|俄罗斯|Russia|RU|
+Asia/Makassar|望加锡|印度尼西亚|Indonesia|ID|
+Asia/Manila|马尼拉|菲律宾|Philippines|PH|
+Asia/Muscat|马斯喀特|阿曼|Oman|OM|
+Asia/Nicosia|尼科西亚|塞浦路斯|Cyprus|CY|
+Asia/Novokuznetsk|新库兹涅茨克|俄罗斯|Russia|RU|
+Asia/Novosibirsk|新西伯利亚|俄罗斯|Russia|RU|
+Asia/Omsk|鄂木斯克|俄罗斯|Russia|RU|
+Asia/Oral|乌拉尔|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Phnom_Penh|金边|柬埔寨|Cambodia|KH|
+Asia/Pontianak|坤甸|印度尼西亚|Indonesia|ID|
+Asia/Pyongyang|平壤|朝鲜|North Korea|KP|
+Asia/Qatar|卡塔尔|卡塔尔|Qatar|QA|
+Asia/Qostanay|库斯塔奈|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Qyzylorda|克孜洛尔达|哈萨克斯坦|Kazakhstan|KZ|
+Asia/Riyadh|利雅得|沙特阿拉伯|Saudi Arabia|SA|
+Asia/Sakhalin|萨哈林|俄罗斯|Russia|RU|
+Asia/Samarkand|撒马尔罕|乌兹别克斯坦|Uzbekistan|UZ|
+Asia/Seoul|首尔|韩国|South Korea|KR|
+Asia/Srednekolymsk|中科雷姆斯克|俄罗斯|Russia|RU|
+Asia/Taipei|台北|台湾|Taiwan|TW|台北 台湾
+Asia/Tashkent|塔什干|乌兹别克斯坦|Uzbekistan|UZ|
+Asia/Tbilisi|第比利斯|格鲁吉亚|Georgia|GE|
+Asia/Tehran|德黑兰|伊朗|Iran|IR|
+Asia/Thimphu|廷布|不丹|Bhutan|BT|
+Asia/Tomsk|托木斯克|俄罗斯|Russia|RU|
+Asia/Ulaanbaatar|乌兰巴托|蒙古|Mongolia|MN|
+Asia/Urumqi|乌鲁木齐|中国|China|CN|
+Asia/Ust-Nera|乌斯内拉|俄罗斯|Russia|RU|
+Asia/Vientiane|万象|老挝|Laos|LA|
+Asia/Vladivostok|海参崴|俄罗斯|Russia|RU|
+Asia/Yakutsk|雅库茨克|俄罗斯|Russia|RU|
+Asia/Yangon|仰光|缅甸|Myanmar (Burma)|MM|
+Asia/Yekaterinburg|叶卡捷琳堡|俄罗斯|Russia|RU|
+Asia/Yerevan|埃里温|亚美尼亚|Armenia|AM|
+Atlantic/Azores|亚速尔群岛|葡萄牙|Portugal|PT|
+Atlantic/Bermuda|百慕大|百慕大|Bermuda|BM|
+Atlantic/Canary|加那利|西班牙|Spain|ES|
+Atlantic/Cape_Verde|佛得角|佛得角|Cape Verde|CV|
+Atlantic/Faroe|法罗|法罗群岛|Faroe Islands|FO|
+Atlantic/Madeira|马德拉|葡萄牙|Portugal|PT|
+Atlantic/Reykjavik|雷克雅未克|冰岛|Iceland|IS|
+Atlantic/South_Georgia|南乔治亚|南乔治亚和南桑威奇群岛|South Georgia & South Sandwich Islands|GS|
+Atlantic/St_Helena|圣赫勒拿|圣赫勒拿|St. Helena, Ascension & Tristan da Cunha|SH|
+Atlantic/Stanley|斯坦利|福克兰群岛|Falkland Islands|FK|
+Australia/Adelaide|阿德莱德|澳大利亚|Australia|AU|
+Australia/Brisbane|布里斯班|澳大利亚|Australia|AU|
+Australia/Broken_Hill|布罗肯希尔|澳大利亚|Australia|AU|
+Australia/Darwin|达尔文|澳大利亚|Australia|AU|
+Australia/Eucla|尤克拉|澳大利亚|Australia|AU|
+Australia/Hobart|霍巴特|澳大利亚|Australia|AU|
+Australia/Lindeman|林德曼|澳大利亚|Australia|AU|
+Australia/Lord_Howe|豪勋爵岛|澳大利亚|Australia|AU|
+Australia/Melbourne|墨尔本|澳大利亚|Australia|AU|
+Australia/Perth|珀斯|澳大利亚|Australia|AU|
+Australia/Sydney|悉尼|澳大利亚|Australia|AU|
+Europe/Amsterdam|阿姆斯特丹|荷兰|Netherlands|NL|
+Europe/Andorra|安道尔|安道尔|Andorra|AD|
+Europe/Astrakhan|阿斯特拉罕|俄罗斯|Russia|RU|
+Europe/Athens|雅典|希腊|Greece|GR|
+Europe/Belgrade|贝尔格莱德|塞尔维亚|Serbia|RS|
+Europe/Berlin|柏林|德国|Germany|DE|
+Europe/Bratislava|布拉迪斯拉发|斯洛伐克|Slovakia|SK|
+Europe/Brussels|布鲁塞尔|比利时|Belgium|BE|
+Europe/Bucharest|布加勒斯特|罗马尼亚|Romania|RO|
+Europe/Budapest|布达佩斯|匈牙利|Hungary|HU|
+Europe/Busingen|布辛根|德国|Germany|DE|
+Europe/Chisinau|基希讷乌|摩尔多瓦|Moldova|MD|
+Europe/Copenhagen|哥本哈根|丹麦|Denmark|DK|
+Europe/Dublin|都柏林|爱尔兰|Ireland|IE|
+Europe/Gibraltar|直布罗陀|直布罗陀|Gibraltar|GI|
+Europe/Guernsey|根西岛|根西岛|Guernsey|GG|
+Europe/Helsinki|赫尔辛基|芬兰|Finland|FI|
+Europe/Isle_of_Man|马恩岛|马恩岛|Isle of Man|IM|
+Europe/Istanbul|伊斯坦布尔|土耳其|Türkiye|TR|
+Europe/Jersey|泽西岛|泽西岛|Jersey|JE|
+Europe/Kaliningrad|加里宁格勒|俄罗斯|Russia|RU|
+Europe/Kirov|基洛夫|俄罗斯|Russia|RU|
+Europe/Kyiv|基辅|乌克兰|Ukraine|UA|
+Europe/Lisbon|里斯本|葡萄牙|Portugal|PT|
+Europe/Ljubljana|卢布尔雅那|斯洛文尼亚|Slovenia|SI|
+Europe/Luxembourg|卢森堡|卢森堡|Luxembourg|LU|
+Europe/Madrid|马德里|西班牙|Spain|ES|
+Europe/Malta|马耳他|马耳他|Malta|MT|
+Europe/Mariehamn|玛丽港|奥兰群岛|Åland Islands|AX|
+Europe/Minsk|明斯克|白俄罗斯|Belarus|BY|
+Europe/Monaco|摩纳哥|摩纳哥|Monaco|MC|
+Europe/Moscow|莫斯科|俄罗斯|Russia|RU|
+Europe/Oslo|奥斯陆|挪威|Norway|NO|
+Europe/Paris|巴黎|法国|France|FR|
+Europe/Podgorica|波德戈里察|黑山|Montenegro|ME|
+Europe/Prague|布拉格|捷克|Czechia|CZ|
+Europe/Riga|里加|拉脱维亚|Latvia|LV|
+Europe/Rome|罗马|意大利|Italy|IT|
+Europe/Samara|萨马拉|俄罗斯|Russia|RU|
+Europe/San_Marino|圣马力诺|圣马力诺|San Marino|SM|
+Europe/Sarajevo|萨拉热窝|波斯尼亚和黑塞哥维那|Bosnia & Herzegovina|BA|
+Europe/Saratov|萨拉托夫|俄罗斯|Russia|RU|
+Europe/Simferopol|辛菲罗波尔|乌克兰|Ukraine|UA|
+Europe/Skopje|斯科普里|北马其顿|North Macedonia|MK|
+Europe/Sofia|索非亚|保加利亚|Bulgaria|BG|
+Europe/Stockholm|斯德哥尔摩|瑞典|Sweden|SE|
+Europe/Tallinn|塔林|爱沙尼亚|Estonia|EE|
+Europe/Tirane|地拉那|阿尔巴尼亚|Albania|AL|
+Europe/Ulyanovsk|乌里扬诺夫斯克|俄罗斯|Russia|RU|
+Europe/Vaduz|瓦杜兹|列支敦士登|Liechtenstein|LI|
+Europe/Vatican|梵蒂冈|梵蒂冈|Vatican City|VA|
+Europe/Vienna|维也纳|奥地利|Austria|AT|
+Europe/Vilnius|维尔纽斯|立陶宛|Lithuania|LT|
+Europe/Volgograd|伏尔加格勒|俄罗斯|Russia|RU|
+Europe/Warsaw|华沙|波兰|Poland|PL|
+Europe/Zagreb|萨格勒布|克罗地亚|Croatia|HR|
+Europe/Zurich|苏黎世|瑞士|Switzerland|CH|
+Indian/Antananarivo|安塔那那利佛|马达加斯加|Madagascar|MG|
+Indian/Chagos|查戈斯|英属印度洋领地|British Indian Ocean Territory|IO|
+Indian/Christmas|圣诞岛|圣诞岛|Christmas Island|CX|
+Indian/Cocos|可可斯|科科斯（基林）群岛|Cocos (Keeling) Islands|CC|
+Indian/Comoro|科摩罗|科摩罗|Comoros|KM|
+Indian/Kerguelen|凯尔盖朗|法属南部领地|French Southern and Antarctic Lands|TF|
+Indian/Mahe|马埃岛|塞舌尔|Seychelles|SC|
+Indian/Maldives|马尔代夫|马尔代夫|Maldives|MV|
+Indian/Mauritius|毛里求斯|毛里求斯|Mauritius|MU|
+Indian/Mayotte|马约特|马约特|Mayotte|YT|
+Indian/Reunion|留尼汪|留尼汪|Réunion|RE|
+Pacific/Apia|阿皮亚|萨摩亚|Samoa|WS|
+Pacific/Auckland|奥克兰|新西兰|New Zealand|NZ|
+Pacific/Bougainville|布干维尔|巴布亚新几内亚|Papua New Guinea|PG|
+Pacific/Chatham|查塔姆|新西兰|New Zealand|NZ|
+Pacific/Chuuk|特鲁克群岛|密克罗尼西亚|Micronesia|FM|
+Pacific/Easter|复活节岛|智利|Chile|CL|
+Pacific/Efate|埃法特|瓦努阿图|Vanuatu|VU|
+Pacific/Fakaofo|法考福|托克劳|Tokelau|TK|
+Pacific/Fiji|斐济|斐济|Fiji|FJ|
+Pacific/Funafuti|富纳富提|图瓦卢|Tuvalu|TV|
+Pacific/Galapagos|科隆群岛|厄瓜多尔|Ecuador|EC|
+Pacific/Gambier|甘比尔|法属波利尼西亚|French Polynesia|PF|
+Pacific/Guadalcanal|瓜达尔卡纳尔|所罗门群岛|Solomon Islands|SB|
+Pacific/Guam|关岛|关岛|Guam|GU|
+Pacific/Honolulu|檀香山|美国|United States|US|
+Pacific/Kanton|坎顿岛|基里巴斯|Kiribati|KI|
+Pacific/Kiritimati|基里地马地岛|基里巴斯|Kiribati|KI|
+Pacific/Kosrae|库赛埃|密克罗尼西亚|Micronesia|FM|
+Pacific/Kwajalein|夸贾林|马绍尔群岛|Marshall Islands|MH|
+Pacific/Majuro|马朱罗|马绍尔群岛|Marshall Islands|MH|
+Pacific/Marquesas|马克萨斯|法属波利尼西亚|French Polynesia|PF|
+Pacific/Midway|中途岛|美国本土外小岛屿|U.S. Outlying Islands|UM|
+Pacific/Nauru|瑙鲁|瑙鲁|Nauru|NR|
+Pacific/Niue|纽埃|纽埃|Niue|NU|
+Pacific/Norfolk|诺福克|诺福克岛|Norfolk Island|NF|
+Pacific/Noumea|努美阿|新喀里多尼亚|New Caledonia|NC|
+Pacific/Pago_Pago|帕果帕果|美属萨摩亚|American Samoa|AS|
+Pacific/Palau|帕劳|帕劳|Palau|PW|
+Pacific/Pitcairn|皮特凯恩|皮特凯恩群岛|Pitcairn Islands|PN|
+Pacific/Pohnpei|波纳佩岛|密克罗尼西亚|Micronesia|FM|
+Pacific/Port_Moresby|莫尔兹比港|巴布亚新几内亚|Papua New Guinea|PG|
+Pacific/Rarotonga|拉罗汤加|库克群岛|Cook Islands|CK|
+Pacific/Saipan|塞班|北马里亚纳群岛|Northern Mariana Islands|MP|
+Pacific/Tahiti|塔希提|法属波利尼西亚|French Polynesia|PF|
+Pacific/Tarawa|塔拉瓦|基里巴斯|Kiribati|KI|
+Pacific/Tongatapu|东加塔布|汤加|Tonga|TO|
+Pacific/Wake|威克|美国本土外小岛屿|U.S. Outlying Islands|UM|
+Pacific/Wallis|瓦利斯|瓦利斯和富图纳|Wallis & Futuna|WF|

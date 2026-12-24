@@ -46,13 +46,12 @@ namespace ClaudeInDocker {
         var warning=LabelAt(saved,"",18,58,537,30,9,Quiet);
         var zoneBox=Card(f,24,175,572,52);
         LabelAt(zoneBox,"桌面时区",16,7,90,37,10,Ink,true);
-        var zone=Picker(zoneBox,"桌面时区",110,7,292);
+        var zone=Frame(zoneBox,new ZonePicker{FlatStyle=FlatStyle.Flat,DropDownWidth=550},"搜索城市或地区",110,7,292);
         var applyZone=ActionAt(zoneBox,"应用并启动",412,7,144);
         string currentZone=null;
         var catalog=Path.Combine(Root,@"windows\zones.txt");
         bool zoneSupport=File.Exists(catalog)&&File.Exists(Path.Combine(Root,@"windows\TimeZone.ps1"));
-        if(zoneSupport)zone.Items.AddRange(File.ReadAllLines(catalog));
-        else{
+        if(!zoneSupport){
           zone.Visible=applyZone.Visible=false;
           LabelAt(zoneBox,"请完整升级 CǐD 后设置时区。",110,7,438,37,9,Quiet);
         }
@@ -92,7 +91,7 @@ namespace ClaudeInDocker {
           var row=list.SelectedItem as NodeRow;
           bool change=!busy&&offline&&loaded;
           zone.Enabled=change&&currentZone!=null;
-          applyZone.Enabled=zone.Enabled&&zone.SelectedIndex>=0&&zone.Text!=currentZone;
+          applyZone.Enabled=zone.Enabled&&zone.ZoneId!=null&&zone.ZoneId!=currentZone;
           list.Enabled=!busy&&loaded;use.Enabled=remove.Enabled=change&&row!=null&&!row.active;
           add.Enabled=card.Enabled=change;cancel.Enabled=reload.Enabled=!busy;
           reload.Visible=!loaded||!offline;
@@ -121,7 +120,7 @@ namespace ClaudeInDocker {
         f.ResumeLayout(true);
         mode.SelectedIndex=initialMode;
         list.DropDownWidth=Math.Max(list.Width,TextRenderer.MeasureText(new string('宽',24)+" · Shadowsocks · 65535",list.Font).Width+40);
-        zone.SelectedIndexChanged+=delegate{render();};
+        zone.TextChanged+=delegate{render();};
         list.SelectedIndexChanged+=delegate{render();};
         Func<object,string,bool,Task> update=async (request,success,adding)=>{
           if(busy)return;
@@ -144,7 +143,7 @@ namespace ClaudeInDocker {
             try{
               currentZone=zoneSupport?(await InvokeControl("get",@"windows\TimeZone.ps1"))[0]:null;
               if(f.IsDisposed)return;
-              zone.SelectedItem=currentZone;
+              zone.ZoneId=currentZone;
               if(zone.SelectedIndex<0)zone.AccessibleDescription=currentZone;
             }catch{currentZone=null;}
             list.Items.Clear();
@@ -164,7 +163,7 @@ namespace ClaudeInDocker {
           }
         };
         applyZone.Click+=async delegate{
-          string tz=zone.SelectedItem as string;
+          string tz=zone.ZoneId;
           if(preview||busy||!offline||tz==null||!System.Text.RegularExpressions.Regex.IsMatch(tz,@"\A[A-Za-z0-9_+/-]+\z"))return;
           writing=busy=true;render();message.ForeColor=Quiet;
           message.Text="正在应用时区并启动桌面，保存系统配置可能需要几分钟。";
@@ -198,7 +197,7 @@ namespace ClaudeInDocker {
         cancel.Click+=delegate{host.Back();};f.CancelButton=cancel;
         f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(writing&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
         if(preview){
-          currentZone="Etc/UTC";zone.SelectedItem=currentZone;
+          currentZone="Etc/UTC";zone.ZoneId=currentZone;
           loaded=true;offline=initialMode!=1;
           list.Items.Add(new NodeRow{active=true,name="默认节点",kind="VLESS Reality",port=8443});
           list.Items.Add(new NodeRow{name="办公室",kind="专用 SOCKS5",port=1080});

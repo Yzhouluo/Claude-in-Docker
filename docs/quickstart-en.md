@@ -39,4 +39,4 @@ This project is released under [PolyForm Noncommercial 1.0.0](../LICENSE). See [
 
 ## Debian time zone
 
-Choose a region in step 2 of setup. UTC is the default. To change it later, save your work, stop the desktop, then select **网络代理 → 桌面时区 → 应用并启动**. Use America/Los_Angeles for Pacific time with daylight saving. This does not change the Windows clock or proxy. Upgrade the full Windows bundle to install the settings script and zone list.
+In setup step 2, type a city or region in English or Chinese and select a suggestion. Clear the search to see ten common zones. UTC is the default. To change it later, save your work, stop the desktop, then select **网络代理 → 桌面时区 → 应用并启动**. Use America/Los_Angeles for Pacific time with daylight saving. This does not change the Windows clock or proxy. Upgrade the full Windows bundle to install the settings script and zone list.

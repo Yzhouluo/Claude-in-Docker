@@ -22,7 +22,7 @@ try{
         'tests/Test-ConsoleLayout.ps1','tests/Test-NodeManager.ps1','tests/Test-NodeGateway.ps1',
         'windows/client/Backups.cs','windows/client/ClipboardBridge.cs','remote/gateway/clipboard.js',
         'remote/gateway/clipboard_linux.go','desktop/root/usr/local/bin/cid-clipboard','Setup.cmd',
-        'windows/TimeZone.ps1','windows/zones.txt','windows/installer/Setup.cs','windows/Setup.ps1','windows/README.md','cid.cmd',
+        'windows/TimeZone.ps1','windows/zones.txt','windows/ZonePicker.cs','windows/zone-names.txt','windows/CLDR-LICENSE.txt','windows/installer/Setup.cs','windows/Setup.ps1','windows/README.md','cid.cmd',
         'tests/Test-Plan.ps1','tests/verify_release.py','CONTRIBUTING.md','docs/verification.md','desktop/root/usr/local/bin/zenity','desktop/seccomp/LICENSE')
     foreach($name in $required){if($paths -cnotcontains $name){throw "Missing entry point $name"}}
     $stage=[IO.Directory]::CreateTempSubdirectory('cid-public-')
@@ -53,7 +53,7 @@ try{
     [IO.Directory]::CreateDirectory($out)|Out-Null
     Push-Location -LiteralPath $tree
     try{
-        & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:assets\cid.ico /win32manifest:windows\client\client.manifest /out:CID-Setup.exe /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll windows\installer\Setup.cs
+        & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 /win32icon:assets\cid.ico /win32manifest:windows\client\client.manifest /out:CID-Setup.exe /reference:System.dll /reference:System.Core.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll windows\installer\Setup.cs windows\ZonePicker.cs /resource:windows\zone-names.txt,zones
         if($LASTEXITCODE){throw 'Bootstrap build failed'}
     }finally{Pop-Location}
     $bootstrap=Join-Path $tree 'CID-Setup.exe'

@@ -28,7 +28,7 @@ sealed class Setup : Form {
   readonly TextBox node=new TextBox(), pin=new TextBox();
   readonly CheckBox resolve=new CheckBox(),cpu=new CheckBox(),quad=new CheckBox(),mirror=new CheckBox();
   readonly Panel access=new Panel();
-  readonly ComboBox zone=new ComboBox();
+  readonly ZonePicker zone=new ZonePicker();
   readonly CheckBox remote=new CheckBox();
   readonly TextBox domain=new TextBox(),address=new TextBox();
   readonly Panel entry=new Panel(),tracker=new Panel();
@@ -130,9 +130,9 @@ sealed class Setup : Form {
     remote.CheckedChanged+=delegate{domain.Enabled=address.Enabled=remote.Checked;};
     Caption(access,0,188,630,32,"同 IP 时，节点请避开 80、443、14443、17444 端口。",14);
     Caption(access,0,232,110,32,"桌面时区",15,true);
-    zone.DropDownStyle=ComboBoxStyle.DropDownList;zone.Font=Face(15);
+    zone.Font=Face(15);
     Add(access,zone,112,235,515,34,"");
-    zone.Items.AddRange(File.ReadAllLines(FileAt(@"windows\zones.txt")));
+    zone.DropDownWidth=520;
     zone.SelectedIndex=0;zone.AccessibleName="桌面时区";
     var footer=Add(this,new Panel(),0,480,704,85,"");footer.BackColor=Color.FromArgb(247,249,252);
     Btn(footer,action,504,20,166,44,"下一步",true);
@@ -266,8 +266,8 @@ sealed class Setup : Form {
     string args=(resolve.Checked?" -Resolve":pin.Text.Length>0?" -NodeIP "+pin.Text:"")+
        (cpu.Checked?" -Cpu":"")+(mirror.Checked?" -Mirror ustc":"")+(quad.Checked?" -BackupDNS Quad9":"");
     if(!installed){
-      string tz=zone.SelectedItem as string;
-      if(tz==null||!Regex.IsMatch(tz,@"\A[A-Za-z0-9_+/-]+\z")){Warn("请选择桌面时区。");return;}
+      string tz=zone.ZoneId;
+      if(tz==null||!Regex.IsMatch(tz,@"\A[A-Za-z0-9_+/-]+\z")){Warn("请从推荐列表中选择时区。");return;}
       args+=" -TimeZone "+tz;
     }
     if(remote.Checked&&!installed){

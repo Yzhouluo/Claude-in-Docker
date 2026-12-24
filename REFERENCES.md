@@ -22,3 +22,7 @@ Required Notice: Copyright 2026 Yzhouluo (https://github.com/Yzhouluo)
 
 
 Required Notice: Copyright 2026 jidouqie (https://github.com/jidouqie)
+
+## Time zone names
+
+City and territory names in windows/zone-names.txt are derived from [Unicode CLDR](https://cldr.unicode.org/) via Babel. See [Unicode License v3](windows/CLDR-LICENSE.txt).
