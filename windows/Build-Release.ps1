@@ -22,7 +22,7 @@ try{
         'tests/Test-ConsoleLayout.ps1','tests/Test-NodeManager.ps1','tests/Test-NodeGateway.ps1',
         'windows/client/Backups.cs','windows/client/ClipboardBridge.cs','remote/gateway/clipboard.js',
         'remote/gateway/clipboard_linux.go','desktop/root/usr/local/bin/cid-clipboard','Setup.cmd',
-        'windows/installer/Setup.cs','windows/Setup.ps1','windows/README.md','cid.cmd',
+        'windows/TimeZone.ps1','windows/zones.txt','windows/installer/Setup.cs','windows/Setup.ps1','windows/README.md','cid.cmd',
         'tests/Test-Plan.ps1','tests/verify_release.py','CONTRIBUTING.md','docs/verification.md','desktop/root/usr/local/bin/zenity','desktop/seccomp/LICENSE')
     foreach($name in $required){if($paths -cnotcontains $name){throw "Missing entry point $name"}}
     $stage=[IO.Directory]::CreateTempSubdirectory('cid-public-')

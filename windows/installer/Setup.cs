@@ -15,8 +15,8 @@ using System.Security.Principal;
 using System.Security.AccessControl;
 [assembly:AssemblyTitle("CǐD 安装向导")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
-[assembly:AssemblyVersion("1.10.0.0")]
-[assembly:AssemblyFileVersion("1.10.0.0")]
+[assembly:AssemblyVersion("1.11.0.0")]
+[assembly:AssemblyFileVersion("1.11.0.0")]
 namespace ClaudeInDocker {
 sealed class Setup : Form {
   static readonly string Root=AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
@@ -28,6 +28,7 @@ sealed class Setup : Form {
   readonly TextBox node=new TextBox(), pin=new TextBox();
   readonly CheckBox resolve=new CheckBox(),cpu=new CheckBox(),quad=new CheckBox(),mirror=new CheckBox();
   readonly Panel access=new Panel();
+  readonly ComboBox zone=new ComboBox();
   readonly CheckBox remote=new CheckBox();
   readonly TextBox domain=new TextBox(),address=new TextBox();
   readonly Panel entry=new Panel(),tracker=new Panel();
@@ -128,7 +129,11 @@ sealed class Setup : Form {
     domain.Enabled=address.Enabled=false;
     remote.CheckedChanged+=delegate{domain.Enabled=address.Enabled=remote.Checked;};
     Caption(access,0,188,630,32,"同 IP 时，节点请避开 80、443、14443、17444 端口。",14);
-    Caption(access,0,228,630,36,"安装后在「桌面 → 公网转发设置」完成配对，再开启转发。",14);
+    Caption(access,0,232,110,32,"桌面时区",15,true);
+    zone.DropDownStyle=ComboBoxStyle.DropDownList;zone.Font=Face(15);
+    Add(access,zone,112,235,515,34,"");
+    zone.Items.AddRange(File.ReadAllLines(FileAt(@"windows\zones.txt")));
+    zone.SelectedIndex=0;zone.AccessibleName="桌面时区";
     var footer=Add(this,new Panel(),0,480,704,85,"");footer.BackColor=Color.FromArgb(247,249,252);
     Btn(footer,action,504,20,166,44,"下一步",true);
     Btn(footer,aux,34,20,176,44,"Docker 安装说明");
@@ -165,7 +170,7 @@ sealed class Setup : Form {
   }
   void AccessStep(bool next){
     entry.Visible=!next;access.Visible=next;
-    heading.Text=next?"选择访问方式":"配置专用节点";
+    heading.Text=next?"访问方式与时区":"配置专用节点";
     sub.Text=next?"第 2 步，共 2 步":"第 1 步，共 2 步";
     aux.Text=next?"上一步":"Docker 安装说明";
     action.Text=next?"开始安装":"下一步";
@@ -260,6 +265,11 @@ sealed class Setup : Form {
     }
     string args=(resolve.Checked?" -Resolve":pin.Text.Length>0?" -NodeIP "+pin.Text:"")+
        (cpu.Checked?" -Cpu":"")+(mirror.Checked?" -Mirror ustc":"")+(quad.Checked?" -BackupDNS Quad9":"");
+    if(!installed){
+      string tz=zone.SelectedItem as string;
+      if(tz==null||!Regex.IsMatch(tz,@"\A[A-Za-z0-9_+/-]+\z")){Warn("请选择桌面时区。");return;}
+      args+=" -TimeZone "+tz;
+    }
     if(remote.Checked&&!installed){
       string d=domain.Text.Trim().ToLowerInvariant(),a=address.Text.Trim();
       if(!Regex.IsMatch(d,@"\A[a-z0-9][a-z0-9.-]*\.[a-z]{2,63}\z")||!Regex.IsMatch(a,@"\A[0-9]{1,3}(\.[0-9]{1,3}){3}\z")){

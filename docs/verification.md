@@ -1,4 +1,9 @@
-# CǐD 1.10.0 Windows 验收记录
+# CǐD 1.11.0 Windows 验收记录
+
+- 使用 tests/Test-TimeZone.ps1 验证时区目录、夏令时、配置写入及失败回滚。脚本使用独立配置副本和模拟启动，容器测试只读。
+- 本机 Debian 已核对 XFCE、Node.js、TZ 和 /etc/localtime 的洛杉矶时区。安装器采用预览验收。
+
+## 1.10.0 Windows 验收记录
 
 - 在已配对桌面测试两个 SSH 入口、中文编辑、方向键、hostrun、SFTP 和 SCP。
 - 验证公网联用时的宿主机命令、登录入口及 DNS 和出口隔离。验证工作账户对控制台进程和安装目录的访问限制。

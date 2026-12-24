@@ -123,6 +123,9 @@ function Invoke-CidBoot([string]$Mode,[bool]$Cpu=$false) {
         docker @opts up --no-build -d --wait --wait-timeout 95
     }
     if($LASTEXITCODE){throw 'Start failed'}
+    # Match programs that ignore TZ, including system timezone discovery.
+    docker exec -u 0 claude-in-docker-desktop-1 /bin/sh -ec 'case "$TZ" in ""|/*|*..*|*[!a-zA-Z0-9_+/-]*) exit 1;; esac; test -f "/usr/share/zoneinfo/$TZ"; ln -sfnT "/usr/share/zoneinfo/$TZ" /etc/localtime; printf "%s\n" "$TZ" > /etc/.cid-zone-$$; mv -fT /etc/.cid-zone-$$ /etc/timezone'
+    if($LASTEXITCODE){throw 'Cannot synchronize Debian timezone'}
 }
 function Get-CidAdmin([string]$Action){
     if($Action -notin 'start','stop'){throw 'Unexpected service action'}

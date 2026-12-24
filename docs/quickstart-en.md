@@ -7,7 +7,7 @@ CǐD gives one Windows user a persistent Debian 13/Xfce workspace with a Selkies
 ## Install
 
 1. Start Docker Desktop on Windows x64 with the WSL 2 Linux engine and Compose 2.24.4 or newer. Install Microsoft Edge WebView2 Runtime. Make sure your system can run the .NET Framework x64 compiler and `curl.exe`.
-2. Download [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe) and [its SHA-256 checksum](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe.sha256). Compare the full digest with `Get-FileHash ./Setup.exe -Algorithm SHA256`. The installer is unsigned. It extracts the wizard to `%LOCALAPPDATA%\Programs\Claude-in-Docker`. Keep this directory. Initial setup requires internet access.
+2. Download [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe) and [its SHA-256 checksum](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe.sha256). Compare the full digest with `Get-FileHash ./Setup.exe -Algorithm SHA256`. The installer is unsigned. It extracts the wizard to `%LOCALAPPDATA%\Programs\Claude-in-Docker`. Keep this directory. Initial setup requires internet access.
 3. Run **Setup.exe**. For a custom location, verify the Windows ZIP against SHA256SUMS, extract it and run **CID-Setup.exe**. From source, run **Setup.cmd**. The Chinese-language wizard accepts SOCKS5, VLESS TCP Reality or Trojan TCP TLS. Dedicated nodes use a trusted public IPv4. A loopback SOCKS5 link follows the Windows proxy and may use direct routes. It can optionally resolve a hostname once. Never post the node URI or your local configuration. A VPS relay is optional and disabled by default.
 4. The first setup fetches software and builds both Linux images locally. Choose CPU-only to keep the GPU out of the desktop. The Windows shortcut **Claude-in-Docker · CǐD** opens the console. Review the optional keyring setting, then choose **启动并打开** or **打开桌面** to connect. The console shows the local browser address. New installs save a randomly selected free loopback port in `.env`. Older installations retain 13300. Retrieve the local password from **CǐD 控制台 → 密码与验证器**. Claude authentication is separate. Closing all windows leaves the client in the tray by default. Double-click the tray icon to reopen the console or right-click to quit.
 
@@ -36,3 +36,7 @@ Run these commands from the installation directory. `check` performs external co
 - The local browser and optional remote relay share one desktop. Never publish the loopback port or upload your running directory, private images or user data.
 
 This project is released under [PolyForm Noncommercial 1.0.0](../LICENSE). See [third-party notices](../REFERENCES.md).
+
+## Debian time zone
+
+Choose a region in step 2 of setup. UTC is the default. To change it later, save your work, stop the desktop, then select **网络代理 → 桌面时区 → 应用并启动**. Use America/Los_Angeles for Pacific time with daylight saving. This does not change the Windows clock or proxy. Upgrade the full Windows bundle to install the settings script and zone list.

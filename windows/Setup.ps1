@@ -2,7 +2,7 @@
 # A setup session never takes over an existing Docker project. Only local mode
 # is provisioned. Remote service installation and SSH pairing are separate.
 [CmdletBinding()]
-param([string]$RelayDomain,[string]$RelayIP,[switch]$Wizard,[switch]$CheckOnly,[switch]$Cpu,[switch]$Resolve,
+param([string]$TimeZone='Etc/UTC',[string]$RelayDomain,[string]$RelayIP,[switch]$Wizard,[switch]$CheckOnly,[switch]$Cpu,[switch]$Resolve,
       [string]$NodeFile,[string]$NodeIP,[ValidateSet('Cloudflare','Quad9')][string]$BackupDNS='Cloudflare',
       [ValidateSet('default','ustc')][string]$Mirror='default',[switch]$Lab)
 $ErrorActionPreference='Stop'
@@ -104,6 +104,8 @@ try{
        $raw=$null;$ob=$null
        if(!(Test-Path .env)){
           $template=[IO.File]::ReadAllText("$root\.env.example")
+          if($TimeZone -cnotin [IO.File]::ReadAllLines("$PSScriptRoot/zones.txt") -or $TimeZone -cnotmatch '^[A-Za-z0-9_+/-]+$'){throw 'Invalid timezone'}
+          $template=$template.Replace('CID_TZ=Etc/UTC',"CID_TZ=$TimeZone")
           if($RelayDomain -or $RelayIP){
               try{$template=Set-CidRelayValues $template $RelayDomain $RelayIP $NodeIP $nodePort}
               catch{Fail 20 '请检查公网域名和中转 IPv4。同 IP 时请避开转发端口。'}

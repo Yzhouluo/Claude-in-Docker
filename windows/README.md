@@ -4,7 +4,7 @@
 
 ## 验证下载
 
-**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.10.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
+**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
 
 ~~~powershell
 $expected = ((Get-Content -Raw ./Setup.exe.sha256).Trim() -split '\s+')[0]
@@ -121,6 +121,8 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ### 升级整个 CǐD 版本
 
+**升级到 1.11.0** 请按下方步骤完整升级。仅更新 Windows 客户端不会安装时区脚本和列表。升级沿用原有 CID_TZ，未配置时使用 UTC。
+
 **升级到 1.10.0** 请按下方步骤更新完整项目、桌面镜像和客户端。已配对的用户请先关闭 SSH，升级后重新配对以授权交互式终端。仅更新客户端无法更新脚本或镜像。
 
 **从 1.8.0 升级到 1.9.0** 请按下方步骤更新网络镜像和客户端，再配置同 IP 的代理节点与中转。原有配置无需重新配对。
@@ -141,6 +143,10 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 仅当旧版本仍在运行并且 `id -un` 返回 `desktop` 时执行。保存应用，撤销 hostrun，构建新版后运行 `.\cid.cmd migrate`。命令使用旧镜像备份，创建新主目录卷，逐项核对普通文件和链接，定向迁移 Xfce、GTK 及必要的路径配置，保留原工作区与旧主目录。旧镜像另标记为 `pre-cid`。UID/GID 均保持 1000。只读旧数据不会因迁移而重写。已是 `cid` 会直接返回。
 
 不要手动全局替换用户文档中的 `/home/desktop`。自编脚本、书签或第三方程序若使用硬编码旧路径，应逐项确认。新脚本优先使用 `$HOME` 和 `xdg-user-dir DESKTOP`。
+
+## 桌面时区
+
+在安装向导第二步选择 Debian 时区，默认使用 UTC。洛杉矶请选择 `America/Los_Angeles`，会自动切换太平洋标准时间和夏令时。已有安装请先保存工作，在「桌面」停止容器，然后在「网络代理 → 桌面时区」选择城市，点击「应用并启动」。变更会重建桌面，可能需要几分钟。时区不会改变 Windows 时间、网络出口或代理节点。
 
 ## Windows SSH 协同
 

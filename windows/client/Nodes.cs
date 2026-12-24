@@ -34,7 +34,7 @@ namespace ClaudeInDocker {
     }
     static void NodeManager(Form owner,bool preview=false,int initialMode=2){
       var f=new ConsoleForm();{
-        StyleDialog(f,"网络代理",620,566);
+        StyleDialog(f,"网络代理",620,625);
         LabelAt(f,"网络代理",24,11,214,40,16,Ink,true);
         var state=LabelAt(f,"正在读取…",242,14,354,34,9,Quiet);
         state.TextAlign=ContentAlignment.MiddleRight;
@@ -44,7 +44,19 @@ namespace ClaudeInDocker {
         var remove=ActionAt(saved,"移除",472,14,84);
         remove.ForeColor=Color.Firebrick;
         var warning=LabelAt(saved,"",18,58,537,30,9,Quiet);
-        var card=Card(f,24,175,572,278);
+        var zoneBox=Card(f,24,175,572,52);
+        LabelAt(zoneBox,"桌面时区",16,7,90,37,10,Ink,true);
+        var zone=Picker(zoneBox,"桌面时区",110,7,292);
+        var applyZone=ActionAt(zoneBox,"应用并启动",412,7,144);
+        string currentZone=null;
+        var catalog=Path.Combine(Root,@"windows\zones.txt");
+        bool zoneSupport=File.Exists(catalog)&&File.Exists(Path.Combine(Root,@"windows\TimeZone.ps1"));
+        if(zoneSupport)zone.Items.AddRange(File.ReadAllLines(catalog));
+        else{
+          zone.Visible=applyZone.Visible=false;
+          LabelAt(zoneBox,"请完整升级 CǐD 后设置时区。",110,7,438,37,9,Quiet);
+        }
+        var card=Card(f,24,234,572,278);
         LabelAt(card,"添加节点",16,9,165,30,11,Ink,true);
         var note=LabelAt(card,"",183,9,371,30,8.8f,Quiet);
         note.TextAlign=ContentAlignment.MiddleRight;
@@ -60,10 +72,10 @@ namespace ClaudeInDocker {
         var ip=Entry(card,"固定 IPv4",16,218,242,15);
         var resolve=new CheckBox{Left=274,Top=218,Width=282,Height=38,Cursor=Cursors.Hand,ForeColor=Ink,Text="自动解析域名并固定 IP"};
         card.Controls.Add(resolve);
-        var message=LabelAt(f,"",26,457,568,43,9,Quiet);
-        var cancel=ActionAt(f,"返回概览",24,505,110);
-        var reload=ActionAt(f,"重新读取",146,505,112);
-        var add=ActionAt(f,"保存并使用",422,505,174,true);
+        var message=LabelAt(f,"",26,516,568,43,9,Quiet);
+        var cancel=ActionAt(f,"返回概览",24,564,110);
+        var reload=ActionAt(f,"重新读取",146,564,112);
+        var add=ActionAt(f,"保存并使用",422,564,174,true);
         Action pasteNode=delegate{
           try{
             string value=Clipboard.GetText().Trim();
@@ -79,6 +91,8 @@ namespace ClaudeInDocker {
         Action render=delegate{
           var row=list.SelectedItem as NodeRow;
           bool change=!busy&&offline&&loaded;
+          zone.Enabled=change&&currentZone!=null;
+          applyZone.Enabled=zone.Enabled&&zone.SelectedIndex>=0&&zone.Text!=currentZone;
           list.Enabled=!busy&&loaded;use.Enabled=remove.Enabled=change&&row!=null&&!row.active;
           add.Enabled=card.Enabled=change;cancel.Enabled=reload.Enabled=!busy;
           reload.Visible=!loaded||!offline;
@@ -107,6 +121,7 @@ namespace ClaudeInDocker {
         f.ResumeLayout(true);
         mode.SelectedIndex=initialMode;
         list.DropDownWidth=Math.Max(list.Width,TextRenderer.MeasureText(new string('宽',24)+" · Shadowsocks · 65535",list.Font).Width+40);
+        zone.SelectedIndexChanged+=delegate{render();};
         list.SelectedIndexChanged+=delegate{render();};
         Func<object,string,bool,Task> update=async (request,success,adding)=>{
           if(busy)return;
@@ -126,6 +141,12 @@ namespace ClaudeInDocker {
             if(f.IsDisposed)return;
             if(data.items==null)throw new IOException();
             offline=data.offline;loaded=true;
+            try{
+              currentZone=zoneSupport?(await InvokeControl("get",@"windows\TimeZone.ps1"))[0]:null;
+              if(f.IsDisposed)return;
+              zone.SelectedItem=currentZone;
+              if(zone.SelectedIndex<0)zone.AccessibleDescription=currentZone;
+            }catch{currentZone=null;}
             list.Items.Clear();
             foreach(var item in data.items){list.Items.Add(item);if(item.active)list.SelectedItem=item;}
           }catch{
@@ -137,10 +158,24 @@ namespace ClaudeInDocker {
             if(!f.IsDisposed){
               state.Text=!loaded?"暂时不可用":offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
               state.ForeColor=offline?Green:Caution;
-              if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再切换或添加节点。";
+              if(message.Text=="")message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再更改节点或时区。";
               render();
             }
           }
+        };
+        applyZone.Click+=async delegate{
+          string tz=zone.SelectedItem as string;
+          if(preview||busy||!offline||tz==null||!System.Text.RegularExpressions.Regex.IsMatch(tz,@"\A[A-Za-z0-9_+/-]+\z"))return;
+          writing=busy=true;render();message.ForeColor=Quiet;
+          message.Text="正在应用时区并启动桌面，保存系统配置可能需要几分钟。";
+          bool ok=false;
+          try{await InvokeControl("apply "+tz,@"windows\TimeZone.ps1");ok=true;}
+          catch{}
+          if(f.IsDisposed)return;
+          writing=busy=false;await update(null,null,false);
+          if(f.IsDisposed)return;
+          message.ForeColor=ok?Green:Color.Firebrick;
+          message.Text=ok?"时区已更新，桌面已启动。":"时区未能应用。请检查容器状态和可用磁盘空间。";
         };
         Action<Control,string> invalid=(field,text)=>{message.Text=text;message.ForeColor=Color.Firebrick;field.Focus();};
         add.Click+=async delegate{
@@ -163,13 +198,14 @@ namespace ClaudeInDocker {
         cancel.Click+=delegate{host.Back();};f.CancelButton=cancel;
         f.FormClosing+=delegate(object s,FormClosingEventArgs e){if(writing&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
         if(preview){
+          currentZone="Etc/UTC";zone.SelectedItem=currentZone;
           loaded=true;offline=initialMode!=1;
           list.Items.Add(new NodeRow{active=true,name="默认节点",kind="VLESS Reality",port=8443});
           list.Items.Add(new NodeRow{name="办公室",kind="专用 SOCKS5",port=1080});
           list.SelectedIndex=0;
           state.Text=offline?"桌面已停止 · 可编辑":"只读 · 停止桌面后可编辑";
           state.ForeColor=offline?Green:Caution;
-          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再切换或添加节点。";
+          message.Text=offline?"节点由 Windows 账户加密保存。更改将在下次启动时生效。":"请在「桌面」停止桌面，再更改节点或时区。";
           if(initialMode==0){alias.Text="本机代理";input.Text="10808";}
           if(initialMode==2){input.Text="example-only";ip.Text="192.0.2.1";}
           f.Shown+=delegate{
