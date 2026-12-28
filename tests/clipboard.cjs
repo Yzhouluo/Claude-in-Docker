@@ -129,7 +129,8 @@ async function runTest(){
   await until(()=>fs.existsSync(profile+"/样品.txt"),"browser save");
   check.equal(fs.readFileSync(profile+"/样品.txt","utf8"),"CiD fixture 123");
   console.log("PASS actual authorized browser download");
-  guest("search","--name","^Clipboard demo$","windowactivate");
+  guest("search","--name","^Clipboard demo$","windowactivate","--sync");
+  await wait(250);
   const extra=await js('fetch("/api/cid-desktop",{method:"POST",headers:{"Content-Type":"application/vnd.cid.clip+json"},body:JSON.stringify({op:"put",id:"b".repeat(32),index:0,part:JSON.stringify({kind:"files",files:[{name:"../escape.txt",data:"YQ=="}]}),last:true})}).then(r=>r.json())');
   check.equal(extra.error,"file");
   await js('cid.clipboard.toggle()');check.equal(await js('cid.clipboard.enabled()'),false);

@@ -64,6 +64,8 @@ namespace ClaudeInDocker {
           if(!Enabled||IsDisposed||!Visible||core.Source!=Origin+"/")return;
           switch(command){
             case "state":UpdateNativeLabel();break;
+              case "menu-start":BeginMenuCopy();break;
+              case "menu-copy":FinishMenuCopy();break;
             case "fullscreen":ToggleScreen();break;
             case "console":OpenDashboard();break;
             case "minimize":WindowState=FormWindowState.Minimized;break;

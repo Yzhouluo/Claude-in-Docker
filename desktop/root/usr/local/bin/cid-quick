@@ -17,6 +17,9 @@ APPS=(
 if Path("/tmp/cid-runtime/worker_key").is_file():
     APPS+=(
         ("Windows 终端","org.xfce.terminal",["/usr/bin/xfce4-terminal","-x","/usr/bin/ssh","host-windows"],"交互式 PowerShell"),
+    )
+    if Path("/workspace/code").is_mount():
+        APPS+=(
         ("Windows 文件","folder",["/usr/bin/thunar","/workspace/code"],"打开 Windows 共享目录"),
     )
 

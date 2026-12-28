@@ -106,7 +106,11 @@ def main():
             out.write(Path("/usr/share/cid/Windows-SSH.txt").read_bytes())
     if guide.parent.resolve()==guide.parent and not guide.is_symlink() and guide.is_file() and guide.stat().st_size<8192:
         import hashlib
-        if hashlib.sha256(guide.read_bytes()).hexdigest()=="73f9b9e961ec25a20d1cdb223940c58f2467ca159e32fafd58d73fea4d96aadd":
+        if hashlib.sha256(guide.read_bytes()).hexdigest() in {
+            "73f9b9e961ec25a20d1cdb223940c58f2467ca159e32fafd58d73fea4d96aadd",
+            "51cec691d32bce4270e519c048fff21d3e2e3e3aca43462b57a4c4f6911334b8",
+            "b2b96f5162faf027a4ffd78aa4333a825a7588c87857649cee8d21618bf54624",
+        }:
             atomic(guide,Path("/usr/share/cid/Windows-SSH.txt").read_bytes())
     if done.exists():return
     fresh=not previous.is_file() and not (STATE/"shortcuts-v1").is_file()

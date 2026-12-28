@@ -115,7 +115,9 @@ public static class CidProfile {
  if(!(Test-Path $work)){New-Item -Path $work -ItemType Directory|Out-Null}
  Set-CidAcl @($work,'/inheritance:r','/grant:r','*S-1-5-18:(OI)(CI)F','*S-1-5-32-544:(OI)(CI)F',("*"+$OwnerSid+':(OI)(CI)F'),("*"+$sid+':RX'))
  if(!(Test-Path "$work\code")){New-Item -Path "$work\code" -ItemType Directory|Out-Null}
- Set-CidAcl @("$work\code",'/grant:r',("*"+$sid+':(OI)(CI)M'))
+ . "$PSScriptRoot\Projects.ps1"
+ $projects=Get-CidProjectPolicy $dir
+ Invoke-CidProjectUpdate ([pscustomobject]@{op='init';revision=$projects.revision}) $root $dir (Get-LocalUser -SID $sid)
  # Keep the existing GoldCage deny ACE. On other installations refuse
  # pairing if the previous deployment would be exposed. Never grant access.
  function Test-CidWorkerDeny([string]$Path){

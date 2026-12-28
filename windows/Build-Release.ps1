@@ -14,7 +14,12 @@ try{
     $paths=[string[]]@(Get-CidPublicFiles -Root $root)
     $markers=@(Get-CidPrivateMarkers $root)
     $required=@('LICENSE','README.md','SECURITY.md','CHANGELOG.md','REFERENCES.md','.env.example',
-        'compose.yaml','compose.system.yaml','windows/Relay.ps1','windows/Vault.cs','windows/Vault.ps1',
+        'compose.yaml','compose.system.yaml','compose.work.yaml','compose.hostrun.yaml',
+        'windows/Projects.ps1','windows/ProjectAdmin.ps1','windows/ProjectManager.ps1','windows/ProjectProbe.ps1',
+        'windows/WorkerNetwork.cs','windows/client/Projects.cs','windows/client/NativeSidebar.js',
+        'desktop/root/usr/local/bin/hostrun','desktop/root/usr/share/cid/Windows-SSH.txt',
+        'tests/Test-Projects.ps1','tests/Test-ProjectAccess.ps1','tests/Test-ProjectChanges.ps1',
+        'tests/Test-Clipboard.ps1','tests/clipboard_target.py','windows/Relay.ps1','windows/Vault.cs','windows/Vault.ps1',
         'windows/State.ps1','windows/Points.ps1','windows/Transitions.ps1','windows/system.py',
         'windows/client/ClientSession.cs','windows/client/Maintenance.cs','windows/client/TrayTest.cs',
         'desktop/root/usr/local/bin/cid-updates','tests/maintenance.py',

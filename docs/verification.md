@@ -1,4 +1,11 @@
-# CǐD 1.11.0 Windows 验收记录
+# CǐD 1.12.0 Windows 验收记录
+
+- SSH 项目权限：使用临时项目和已配对的 Windows 工作账户，实测只读、读写、暂停、恢复、换路径和移除。验证默认工作区挂载、hostrun、SCP、SFTP 及未授权项目、控制台进程、Docker 管道和回环访问限制。检查范围见 tests/Test-ProjectAccess.ps1 和 tests/Test-ProjectChanges.ps1。
+- 剪贴板：使用 tests/Test-Clipboard.ps1 -NativeFixture 在隔离桌面测试 WebView2、X11、快捷键、右键、重复粘贴、手动模式和 128 MiB 文件摘要。此模式用独立数据对象，避免覆盖用户剪贴板。中转测试采用本机模拟入口，覆盖跨来源拒绝、退出会话和分块传输。
+- 更新与恢复：使用独立数据卷测试重建、版本迁移、异常中断与恢复。安装向导采用预览测试。
+- 网络：测试专用节点的 DNS、TCP、UDP 和上游断开保护。匿名探测不能代替登录验收，本轮未使用 Claude 账户。
+
+## 1.11.0 Windows 验收记录
 
 - 使用 tests/Test-TimeZone.ps1 验证时区目录、夏令时、配置写入及失败回滚。脚本使用独立配置副本和模拟启动，容器测试只读。
 - 本机 Debian 已核对 XFCE、Node.js、TZ 和 /etc/localtime 的洛杉矶时区。安装器采用预览验收。

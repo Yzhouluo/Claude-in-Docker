@@ -1,4 +1,5 @@
 #requires -Version 7
+. "$PSScriptRoot/Projects.ps1"
 function Get-CidLocalPort([string]$Base=(Split-Path $PSScriptRoot)) {
     $path=Join-Path $Base '.env'
     $port='13300' # Existing installations predate the per-install setting.
@@ -142,7 +143,11 @@ function Assert-CidRuntimePolicy($Desk,$Net,[string]$Mode){
         if($m.RW -or $m.Type -ne 'bind' -or $m.Destination -notin $netBinds){throw 'UNSAFE_BINDING'}
     }
     $binds=@('/etc/resolv.conf','/etc/machine-id','/run/secrets/local_verify')
-    if($worker){$binds+=@('/run/secrets/worker_key','/run/secrets/worker_hosts','/workspace/code')}
+    if($worker){
+        $binds+=@('/run/secrets/worker_key','/run/secrets/worker_hosts')
+        $workMode=Get-CidWorkMode
+        if($workMode -ne 'off'){$binds+='/workspace/code'}
+    }
     if($relay){$binds+='/run/secrets/relay_verify'}
     if($Desk.Mounts.Count -ne $binds.Count+2){throw 'UNSAFE_BINDING'}
     foreach($m in $Desk.Mounts){
@@ -152,6 +157,7 @@ function Assert-CidRuntimePolicy($Desk,$Net,[string]$Mode){
             throw 'UNSAFE_BINDING'
         }
         if($m.Type -ne 'bind' -or $m.Destination -notin $binds -or ($m.RW -and $m.Destination -ne '/workspace/code')){throw 'UNSAFE_BINDING'}
+        if($m.Destination -eq '/workspace/code' -and [bool]$m.RW -ne ($workMode -eq 'rw')){throw 'UNSAFE_BINDING'}
         if($m.Destination -eq '/workspace/code' -and $m.Source.Replace('\','/') -notmatch '^(C:|/run/desktop/mnt/host/c|/host_mnt/c)/CIDWork/code$'){throw 'UNSAFE_BINDING'}
     }
 }

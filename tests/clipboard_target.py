@@ -55,7 +55,17 @@ def pressed(obj,e):
             result(dict(kind='text',n=len(text.encode()),digest=hashlib.sha256(text.encode()).hexdigest(),shift=shift))
         return True
     mode=(root/'clip-mode').read_text().strip()
-    if mode=='text':
+    if mode in ('big','over'):
+        import subprocess
+        path=work/'大文件.zip'
+        with path.open('wb') as out:
+            out.write(b'fixture')
+            out.seek(128*1024**2-1+(mode=='over'))
+            out.write(b'!')
+        (root/'clip-digest').write_text(subprocess.check_output(['sha256sum',str(path)]).decode().split()[0])
+        subprocess.run(['xclip','-selection','clipboard','-in','-t','text/uri-list'],
+                       input=(path.as_uri()+'\r\n').encode(),check=True)
+    elif mode=='text':
         cb.set_text('CǐD 你好 🌍\nline 2',-1)
     elif mode=='png':
         pix=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,True,8,1024,450)
@@ -66,6 +76,41 @@ def pressed(obj,e):
     result(dict(kind=mode,shift=shift,op='copy'))
     return True
 
+# Real GTK context menu driven through WebView2 + Selkies, no key injection.
+def popup(widget,event):
+    if event.button!=3:
+        return False
+    mode=(root/'clip-mode').read_text().strip()
+    menu=Gtk.Menu()
+    item=Gtk.MenuItem(label="Paste" if mode=="paste" else "Copy")
+    item.set_size_request(280,110)
+    def choose(*_):
+        if mode=='pastepng':
+            image=cb.wait_for_image()
+            result(dict(op='menu',match='rgb-ok' if image and list(image.get_pixels()[:3])==[54,105,223] else 'no'))
+            return
+        if mode=='paste':
+            result(dict(op='menu',kind=mode,match=cb.wait_for_text()=='CiD QA' and 'CiD QA' or 'no'))
+            return
+        if mode=='text':
+            cb.set_text('CǐD 你好 🌍\nline 2',-1)
+        elif mode=='png':
+            pix=GdkPixbuf.Pixbuf.new(GdkPixbuf.Colorspace.RGB,True,8,1024,450)
+            pix.fill(0x3669DFFF)
+            cb.set_image(pix)
+        elif mode=='files':
+            import subprocess
+            subprocess.run(['xclip','-selection','clipboard','-in','-t','text/uri-list'],
+                           input=((work/'样品.txt').as_uri()+'\r\n').encode(),check=True)
+        result(dict(op='menu',kind=mode))
+    item.connect('activate',choose)
+    menu.append(item)
+    menu.show_all()
+    window.popup=menu
+    menu.popup_at_pointer(event)
+    return True
+window.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+window.connect('button-press-event',popup)
 window.connect('key-press-event',pressed)
 window.show_all()
 window.maximize()

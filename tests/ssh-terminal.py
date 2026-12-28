@@ -37,6 +37,8 @@ def terminal(args):
 
 
 guide = Path.home() / "Desktop/Windows SSH 使用说明.txt"
-assert "交互式 PowerShell" in guide.read_text(encoding="utf-8")
+guide_text = guide.read_text(encoding="utf-8")
+assert "ssh host-windows" in guide_text and "hostrun --check" in guide_text
+assert "CǐD" not in guide_text and "CIDWork" not in guide_text
 terminal(["-F", "/etc/cid/ssh_config", "cid-windows"])
 terminal(["host-windows"])

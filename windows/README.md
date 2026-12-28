@@ -4,7 +4,7 @@
 
 ## 验证下载
 
-**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.11.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
+**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.12.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.12.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
 
 ~~~powershell
 $expected = ((Get-Content -Raw ./Setup.exe.sha256).Trim() -split '\s+')[0]
@@ -121,6 +121,10 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ### 升级整个 CǐD 版本
 
+**升级到 1.12.0** 请按下方步骤更新原目录、桌面镜像和 Windows 客户端。不要遗漏 `compose.work.yaml`、`windows/Projects.ps1` 和配套授权文件。保留 `local/hostrun` 下的配对与项目授权记录。旧版已配对用户首次保存项目权限或重新配对时会初始化策略，需要管理员确认。建议升级后在「SSH 宿主机」中核对默认项目权限。
+
+在「桌面」勾选「右键时预载文字和图片」即可在 Debian 右键粘贴 Windows 新内容。文件使用 Ctrl+V，浏览器版仍为每批 8 MiB。详见[剪贴板使用方法](../docs/control.md#快捷剪贴板)。
+
 **升级到 1.11.0** 请按下方步骤完整升级。仅更新 Windows 客户端不会安装时区脚本和列表。升级沿用原有 CID_TZ，未配置时使用 UTC。
 
 **升级到 1.10.0** 请按下方步骤更新完整项目、桌面镜像和客户端。已配对的用户请先关闭 SSH，升级后重新配对以授权交互式终端。仅更新客户端无法更新脚本或镜像。
@@ -150,13 +154,27 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ## Windows SSH 协同
 
-当前远程模式默认关闭 Windows 工作账户。仅在本机有需要时切换。第一次配对需要可用的 Windows OpenSSH Server、公钥身份验证、PowerShell 和管理员确认。协同使用固定的 Windows 主机网关 `192.168.65.254` 与回环来源限制，不应为此开放公网 SSH。
+Windows 工作账户默认关闭。请按需开启。第一次配对需要可用的 Windows OpenSSH Server、公钥身份验证、PowerShell 和管理员确认。协同使用固定的 Windows 主机网关 `192.168.65.254` 与回环来源限制，不应为此开放公网 SSH。
 
 1. 在 **SSH 宿主机** 阅读授权范围，保存工作后开启，也可执行 `.\cid.cmd hostrun pair`。配对需要管理员确认。首次配置公网转发前请关闭 SSH，配置公网密码和验证器后可以联用。联用时桌面不提供 sudo。所有已登录的远程用户和桌面程序都能以工作账户在 Windows 执行命令。
 2. 使用 ssh host-windows 打开交互式 PowerShell，或用 sftp host-windows 管理文件。详见 Debian 桌面《Windows SSH 使用说明》。在 Linux 终端执行 `hostrun --check`。再按需运行 `hostrun '(Get-Location).Path'`。默认共享目录为 `/workspace/code`，对应 `C:\CIDWork\code`。`hostrun -C <目录>` 只接受共享范围内的路径。也支持 `-d`、`--ls`、`--log` 和 `--kill`。
 3. 在同一页面关闭或执行 `.\cid.cmd hostrun revoke`，停止工作账户任务并撤销授权。公网转发保持原状态。
 
 工作账户 `cid_hostrun` 没有管理员权限。单独的出站防火墙规则限制其对外连接。SSH 主机公钥固定，拒绝端口转发。配对脚本检查本安装目录和已存在的 `C:\Projects\goldcage` 目录是否拒绝该工作账户 SID。若旧目录尚未保护，会保持账户禁用。仅在你拥有该目录并接受为此账户添加拒绝规则时，在 PowerShell 7 运行 `.\windows\Prepare-Worker.ps1 -Action test -ProtectExistingGoldCage`，等待测试账户撤销后再配对。Windows 仍会依据实际 ACL 决定其他本机资源的读写范围。
+
+### 项目权限
+
+打开 **SSH 宿主机 → 项目权限**。按名称、路径或备注搜索，在列表中选择项目。可以复制路径、打开目录、查看最近 100 条变更或通过真实 SSH 检查项目根目录的列举和创建权限。检查不写入测试文件，也不代表逐个检查了子文件。
+
+- **添加项目**。选择本地 NTFS 固定盘的一级项目目录，例如 <code>D:\Projects\Example</code>。首次授权为只读。需要写入或删除文件时选读写。禁止添加 CǐD 安装目录、保留项目、路径别名和包含链接或独立子项权限的目录。请使用可信、专用的工作副本。
+- **修改**。编辑名称、备注、路径或权限并保存。换路径前请保留原目录，系统需先撤销原路径的权限。修改需经 Windows 管理员确认，会结束工作账户的 SSH 会话和任务。请先保存。
+- **暂停或移除**。暂停保留原配置，可以恢复。移除仅取消授权，不删除文件。在 Windows 中直接移动目录可能会带走访问规则，移动前应先移除授权。
+- **默认项目**。<code>C:\CIDWork\code</code> 默认读写，路径固定，可暂停，不可移除。更改默认项目访问级别或暂停前，先在「桌面」停止容器。应用时重新配置并启动，只有该目录可映射到 <code>/workspace/code</code>，只读时挂载也只读，暂停时不挂载。挂载切换失败请从 CǐD 重新启动，勿从 Docker Desktop 直接启动旧容器。
+- **其他项目**。不挂载到 Debian。在 PowerShell 中用 <code>Set-Location -LiteralPath 'D:\Projects\Example'</code>，在 SFTP 中用 <code>cd /D:/Projects/Example</code>。授权列表保存在 Windows 安装目录的 <code>local\hostrun</code>，独立于桌面恢复点。已有配对升级后，首次保存授权或重新配对会初始化保护策略。
+
+如需防止误选其他专用项目，可在安装目录的 `local\hostrun\reserved-projects.txt` 中逐行填写需要保留的项目路径，例如 `D:\Projects\Reserved`。请使用 UTF-8。此列表只用于阻止授权，不会撤销已授予的访问权限，请先移除原授权。
+
+项目保护按工作账户 SID 在 <code>C:\Projects</code> 和已纳管盘的 Projects 根目录设置继承拒绝，只对授权项目写入更具体的权限。应用策略时同步安装工作账户的 IPv4、IPv6 出站过滤，包括回环连接。其他 Windows 账户不使用这些规则。原生 PowerShell 仍有 Windows 普通用户的系统权限。独立或显式 ACL、已复制的数据、其他磁盘目录、系统代理服务和本地 IPC 不受项目列表统一管辖。不要用此模式运行不可信代码。
 
 ## 命令行安装与复验
 

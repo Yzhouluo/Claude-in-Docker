@@ -82,6 +82,13 @@ function Get-CidStack([string]$Mode,[bool]$Cpu=$false) {
         'local' {}
         default {throw 'Unknown deployment mode'}
     }
+    if($Mode -in 'combined','hostrun'){
+        $access=Get-CidWorkMode
+        if($access -ne 'off'){
+            $env:CID_WORK_READONLY=if($access -eq 'ro'){'true'}else{'false'}
+            $files+=@('-f','compose.work.yaml')
+        }
+    }
     $personal=Get-CidActiveState
     if($personal){
         $env:CID_PERSONAL_IMAGE=$personal.ref
@@ -146,7 +153,7 @@ function Assert-CidRemoteReady {
         if($m.Type -eq 'volume'){Assert-CidVolume $m.Name}
     }
     if($shared){
-        docker exec -u 1000 claude-in-docker-desktop-1 sh -ec 'test -r /run/secrets/worker_hosts; test -r /tmp/cid-runtime/worker_key; test -d /workspace/code; test ! -S /var/run/docker.sock'
+        docker exec -u 1000 claude-in-docker-desktop-1 sh -ec 'test -r /run/secrets/worker_hosts; test -r /tmp/cid-runtime/worker_key; test ! -S /var/run/docker.sock'
         if($LASTEXITCODE){throw 'SSH mounts missing'}
         $wk=docker exec claude-in-docker-net-1 nft -n list set inet cid worker
         if($LASTEXITCODE -or !($wk -match '192[.]168[.]65[.]254\s+[.]\s+22')){throw 'SSH route missing'}

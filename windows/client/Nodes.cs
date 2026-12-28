@@ -17,9 +17,10 @@ namespace ClaudeInDocker {
     sealed class NodeReply {
       public string error {get;set;} public bool offline {get;set;} public NodeRow[] items {get;set;}
     }
-    static async Task<NodeReply> NodeRequest(object request){
+    static Task<NodeReply> NodeRequest(object request){return ManagerRequest<NodeReply>(request,"NodeManager");}
+    static async Task<T> ManagerRequest<T>(object request,string manager){
       var json=new JavaScriptSerializer();
-      var p=new ProcessStartInfo(Shell(),"-NoProfile -NonInteractive -File \""+Path.Combine(Root,@"windows\NodeManager.ps1")+"\"");
+      var p=new ProcessStartInfo(Shell(),"-NoProfile -NonInteractive -File \""+Path.Combine(Root,"windows",manager+".ps1")+"\"");
       p.WorkingDirectory=Root;p.UseShellExecute=false;p.CreateNoWindow=true;
       p.RedirectStandardInput=p.RedirectStandardOutput=p.RedirectStandardError=true;
       p.StandardOutputEncoding=p.StandardErrorEncoding=Encoding.UTF8;
@@ -29,7 +30,7 @@ namespace ClaudeInDocker {
         job.StandardInput.Close();
         await Task.WhenAll(output,errors);job.WaitForExit();
         if(job.ExitCode!=0)throw new IOException();
-        return json.Deserialize<NodeReply>(output.Result);
+        return json.Deserialize<T>(output.Result);
       }
     }
     static void NodeManager(Form owner,bool preview=false,int initialMode=2){

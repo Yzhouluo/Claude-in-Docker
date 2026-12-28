@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import secrets
 import subprocess
 import threading
@@ -75,6 +76,8 @@ def check_gesture(call, cookie, proof, mode):
             chunks=[payload[i:i+365000] for i in range(0,len(payload),365000)]
             for i,part in enumerate(chunks):
                 ack=send(dict(op="put",id=token,index=i,part=part,last=(i+1==len(chunks)),shift=shift))
+                if i+1==len(chunks) and not re.fullmatch(r"[0-9a-f]{32}",ack.pop("ticket","")):
+                    raise RuntimeError("Missing paste ticket for "+kind)
                 if ack!={"kind":"ok"}:
                     raise RuntimeError("Test paste refused for "+kind)
             wait("verified-"+str(2*n+1))

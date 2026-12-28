@@ -24,6 +24,9 @@ gi.require_version('Gdk','3.0')
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 
 LIMIT=8*1024*1024
+FILE_LIMIT=128*1024*1024
+outgoing={}
+incoming={}
 TEXT=1024*1024
 MAX_PIXELS=16*1024*1024
 SOCK='/tmp/cid-runtime/clipboard.sock'
@@ -34,7 +37,9 @@ allowed=set(('txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql '
 uploads={}
 staging=[]
 owner_serial=0
-file_ticket=None
+last_change=0.0
+menu_marks={}
+local_ticket=None
 clipboard=Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
 
 
@@ -64,7 +69,7 @@ def filename(name):
     return name
 
 
-def read_item(uri,remaining):
+def read_item(uri,remaining,streams=None):
     u=urllib.parse.urlsplit(uri)
     check(u.scheme=='file' and u.netloc in ('','localhost') and not u.query and not u.fragment,'file')
     p=urllib.parse.unquote(u.path,errors='strict')
@@ -83,6 +88,9 @@ def read_item(uri,remaining):
             data=os.fstat(src.fileno())
             check(stat.S_ISREG(data.st_mode) and data.st_nlink==1,'file')
             check(data.st_size<=remaining,'size')
+            if streams is not None:
+                streams.append((os.fdopen(os.dup(src.fileno()),'rb'),data))
+                return dict(name=name,size=data.st_size),data.st_size
             buf=src.read(remaining+1)
             check(len(buf)==data.st_size,'file')
             return dict(name=name,data=b64(buf)),len(buf)
@@ -127,7 +135,6 @@ def clear_files(cb,data):
 
 
 def set_files(files):
-    global file_uris
     check(isinstance(files,list) and 1<=len(files)<=8,'size')
     size=0
     seen=set()
@@ -145,13 +152,18 @@ def set_files(files):
             with dest.open('xb') as out:
                 out.write(buf)
             urls.append(dest.as_uri())
-        file_uris=urls
-        check(gtk.gtk_clipboard_set_with_data(gtk.gtk_clipboard_get(atom(b'CLIPBOARD')),targets,2,give_files,clear_files,None),'file')
-        Gdk.Display.get_default().flush()
-        staging.append((time.monotonic()+900,root))
+        publish_files(root,urls)
     except Exception:
         shutil.rmtree(root,ignore_errors=True)
         raise
+
+
+def publish_files(root,urls):
+    global file_uris
+    check(gtk.gtk_clipboard_set_with_data(gtk.gtk_clipboard_get(atom(b'CLIPBOARD')),targets,2,give_files,clear_files,None),'file')
+    file_uris=urls
+    Gdk.Display.get_default().flush()
+    staging.append((time.monotonic()+900,root))
 
 
 def assign(obj):
@@ -176,18 +188,29 @@ def assign(obj):
     Gdk.Display.get_default().flush()
 
 
-def read_clip():
+def read_clip(stream=False):
     if clipboard.wait_is_uris_available():
         uris=clipboard.wait_for_uris()
         if uris and any(u.startswith('file:') for u in uris):
             check(len(uris)<=8,'file')
-            remaining=LIMIT
+            remaining=FILE_LIMIT if stream else LIMIT
             files=[]
-            for uri in uris:
-                item,n=read_item(uri,remaining)
-                remaining-=n
-                files.append(item)
-            return dict(kind='files',files=files)
+            streams=[] if stream else None
+            try:
+                for uri in uris:
+                    item,n=read_item(uri,remaining,streams)
+                    remaining-=n
+                    files.append(item)
+                if not stream:
+                    return dict(kind='files',files=files)
+                check(len(outgoing)<3,'busy')
+                token=secrets.token_hex(16)
+                outgoing[token]=(time.monotonic()+120,streams)
+                streams=None
+                return dict(kind='download',files=files,transfer=token)
+            finally:
+                for source,_ in streams or []:
+                    source.close()
     if clipboard.wait_is_image_available():
         pix=clipboard.wait_for_image()
         check(pix,'image')
@@ -224,8 +247,9 @@ def press(key,shift):
 
 
 def changed(*args):
-    global owner_serial
+    global owner_serial,last_change
     owner_serial+=1
+    last_change=time.monotonic()
 
 
 def pump():
@@ -236,18 +260,149 @@ def pump():
         ctx.iteration(False)
 
 
+def remember():
+    # Short-lived reference to the current selection, never a cache of its bytes.
+    global local_ticket
+    local_ticket=(secrets.token_hex(16),owner_serial,time.monotonic()+900)
+    return local_ticket[0]
+
+
+def release(token):
+    for src,_ in outgoing.pop(token)[1]:
+        src.close()
+
+
+def fetch(obj):
+    token=obj.get('transfer')
+    check(token in outgoing,'file')
+    files=outgoing[token][1]
+    i,offset=obj['index'],obj['offset']
+    check(type(i) is int and 0<=i<len(files) and type(offset) is int)
+    src,info=files[i]
+    check(0<=offset<=info.st_size and src.tell()==offset)
+    data=src.read(min(2*1024*1024,info.st_size-offset))
+    current=os.fstat(src.fileno())
+    check(info.st_size==current.st_size and info.st_mtime_ns==current.st_mtime_ns
+          and (data or offset==info.st_size),'file')
+    if i==len(files)-1 and src.tell()==info.st_size:
+        release(token)
+    return dict(kind='chunk',data=b64(data))
+
+
+def verify_menu(mark):
+    if mark is not None:
+        pump()
+        saved=menu_marks.get(mark)
+        check(saved and saved[0]==owner_serial and saved[1]>time.monotonic(),'focus')
+
+
+def finish(window,mark,shift):
+    pump()
+    check(window==active(),'focus')
+    ticket=remember()
+    if mark is None:
+        press('v',shift)
+    else:
+        # A preload does not press V or count as an outbound copy.
+        menu_marks[mark]=(owner_serial,menu_marks[mark][1])
+    return dict(kind='ok',ticket=ticket)
+
+
+def stage(obj,shift):
+    token,idx,offset=obj['id'],obj['index'],obj['offset']
+    check(re.fullmatch('[a-f0-9]{32}',token))
+    check(type(idx) is int and 0<=idx<8 and type(offset) is int and offset>=0)
+    check(obj.get('ticket') is None,'file')
+    name=filename(obj['name'])
+    if idx==offset==0:
+        check(not incoming,'busy')
+        incoming[token]=dict(root=Path(tempfile.mkdtemp(prefix='cid-paste-')),window=active(),
+                             names=[],size=0,idx=0,expires=time.monotonic()+30)
+    item=incoming.get(token)
+    check(item and idx==item['idx'])
+    root=item['root']
+    try:
+        check(active()==item['window'],'focus')
+        data=base64.b64decode(obj['data'],validate=True)
+        item['size']+=len(data)
+        check(item['size']<=FILE_LIMIT,'size')
+        if offset==0:
+            check(name.casefold() not in {n.casefold() for n in item['names']},'file')
+            item['names'].append(name)
+        check(item['names'][idx]==name and (data or obj['end'] is True))
+        flags=os.O_WRONLY|os.O_NOFOLLOW|os.O_NONBLOCK
+        flags|=os.O_APPEND if offset else os.O_CREAT|os.O_EXCL
+        with os.fdopen(os.open(root/name,flags,0o600),'wb') as out:
+            info=os.fstat(out.fileno())
+            check(stat.S_ISREG(info.st_mode) and info.st_nlink==1 and info.st_size==offset,'file')
+            out.write(data)
+        item['expires']=time.monotonic()+30
+        if obj['end'] is True:
+            item['idx']+=1
+            if obj['last'] is True:
+                publish_files(root,[(root/n).as_uri() for n in item['names']])
+                incoming.pop(token)
+                return finish(item['window'],None,shift)
+        return dict(kind='ok')
+    except Exception:
+        if incoming.pop(token,None):
+            shutil.rmtree(root,ignore_errors=True)
+        raise
+
+
 def handle(obj):
-    global file_ticket
+    global local_ticket
     clean()
     shift=obj.get('shift') is True
+    if obj['op']=='fetch':
+        return fetch(obj)
+    if obj['op']=='stage':
+        return stage(obj,shift)
+    if obj['op']=='abort':
+        token=obj['id']
+        if token in incoming:
+            shutil.rmtree(incoming.pop(token)['root'],ignore_errors=True)
+        if token in outgoing:
+            release(token)
+        uploads.pop(token,None)
+        return dict(kind='ok')
+    if obj['op']=='menu-start':
+        pump()
+        if len(menu_marks)>=12:
+            menu_marks.pop(next(iter(menu_marks)))
+        ticket=secrets.token_hex(16)
+        menu_marks[ticket]=(owner_serial,time.monotonic()+15)
+        return dict(kind='armed',ticket=ticket)
+    if obj['op']=='menu-copy':
+        # Only the CLIPBOARD selection matters. PRIMARY changes on selection
+        # alone. Never synthesize Ctrl+C or return the pre-menu contents.
+        mark=menu_marks.pop(obj.get('ticket'),None)
+        now=time.monotonic()
+        if not mark or mark[1]<now:
+            return dict(kind='none')
+        deadline=now+0.22
+        while time.monotonic()<deadline:
+            pump()
+            if owner_serial!=mark[0] and last_change>=now-0.22:
+                # Let transient owners (e.g. Thunar) finish advertising formats.
+                time.sleep(0.006)
+                pump()
+                serial=owner_serial
+                result=read_clip(obj.get('stream') is True)
+                pump()
+                if owner_serial==serial:
+                    result["ticket"]=remember()
+                    return result
+            time.sleep(0.005)
+        return dict(kind='none')
     if obj['op']=='local':
         pump()
-        check(file_ticket and file_ticket[0]==obj.get('ticket') and owner_serial==file_ticket[1]
-              and time.monotonic()<file_ticket[2],'empty')
+        check(local_ticket and local_ticket[0]==obj.get('ticket') and owner_serial==local_ticket[1]
+              and time.monotonic()<local_ticket[2],'empty')
         press('v',shift)
         return dict(kind='ok')
     if obj['op']=='copy':
-        file_ticket=None
+        local_ticket=None
         pump()
         window=active()
         prev=owner_serial
@@ -259,17 +414,21 @@ def handle(obj):
                 time.sleep(0.004)
                 pump()
                 check(active()==window,'focus')
-                result=read_clip()
-                check(active()==window,'focus')
-                if result['kind']=='files':
-                    result['ticket']=secrets.token_hex(16)
-                    file_ticket=(result['ticket'],owner_serial,time.monotonic()+900)
+                serial=owner_serial
+                result=read_clip(obj.get('stream') is True)
+                pump()
+                check(active()==window and serial==owner_serial,'focus')
+                result['ticket']=remember()
                 return result
             time.sleep(0.003)
         # Ctrl+C may simply interrupt a terminal. Never export a stale clipboard.
         return dict(kind='none')
-    check(obj['op']=='put')
-    file_ticket=None
+    check(obj['op'] in ('put','prepare'))
+    mark=obj.get('ticket') if obj['op']=='prepare' else None
+    if obj['op']=='prepare':
+        check(isinstance(mark,str))
+        verify_menu(mark)
+    local_ticket=None
     token=obj['id']
     check(re.fullmatch('[a-f0-9]{32}',token))
     index=obj['index']
@@ -277,27 +436,41 @@ def handle(obj):
     check(type(index) is int and 0<=index<48 and isinstance(part,str) and len(part)<=400000)
     if index==0:
         check(len(uploads)<3,'busy')
-        uploads[token]=[time.monotonic()+45,active(),[],0]
+        uploads[token]=[time.monotonic()+45,active(),[],0,mark]
     entry=uploads.get(token)
-    check(entry and index==len(entry[2]))
+    check(entry and index==len(entry[2]) and mark==entry[4])
     entry[3]+=len(part.encode('utf8'))
     check(entry[3]<=12*1024*1024,'size')
     entry[2].append(part)
     if obj.get('last') is True:
         uploads.pop(token)
         check(entry[1]==active(),'focus')
-        assign(json.loads(''.join(entry[2])))
-        check(entry[1]==active(),'focus')
-        press('v',shift)
+        payload=json.loads(''.join(entry[2]))
+        if mark is not None:
+            verify_menu(mark)
+            check(payload.get('kind') in ('text','png'),'file')
+        assign(payload)
+        return finish(entry[1],mark,shift)
     return dict(kind='ok')
 
 
 def clean():
+    global local_ticket
     now=time.monotonic()
+    for ticket,(_,expires) in list(menu_marks.items()):
+        if expires<=now:
+            menu_marks.pop(ticket)
+    for token in list(incoming):
+        if incoming[token]['expires']<=now:
+            shutil.rmtree(incoming.pop(token)['root'],ignore_errors=True)
+    for token in list(outgoing):
+        if outgoing[token][0]<=now:
+            release(token)
     for token in list(uploads):
         if uploads[token][0]<=now:
             uploads.pop(token)
-    while staging and (staging[0][0]<=now or len(staging)>8):
+    while staging and staging[0][0]<=now:
+        local_ticket=None
         shutil.rmtree(staging.pop(0)[1],ignore_errors=True)
     return True
 

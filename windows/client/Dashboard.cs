@@ -113,7 +113,7 @@ namespace ClaudeInDocker {
       var timer=new Timer{Interval=30000};
       f.Disposed+=delegate{timer.Dispose();};
       {
-        StyleDialog(f,"本机控制台",616,496);
+        StyleDialog(f,"本机控制台",616,536);
         f.MinimizeBox=standalone;
         var ink=Ink;var muted=Quiet;var blue=Accent;
         LabelAt(f,"桌面",24,8,270,37,16,ink,true);
@@ -138,18 +138,27 @@ namespace ClaudeInDocker {
         var ring=ActionAt(card,"解锁设置",444,92,106);
         ring.Height=33;
         stop.ForeColor=Color.FromArgb(157,54,46);
-        var info=LabelAt(f,"正在获取桌面状态…",26,434,564,43,9,blue);
-        var preferences=Card(f,24,347,568,78);
+        var info=LabelAt(f,"正在获取桌面状态…",26,474,564,43,9,blue);
+        var preferences=Card(f,24,347,568,118);
         var winV=new CheckBox{Text="将文字和图片加入 Win+V 历史",Checked=IncludeHistory,
           Left=16,Top=39,Width=302,Height=32,ForeColor=ink,Cursor=Cursors.Hand};
         preferences.Controls.Add(winV);
+        var rightPaste=new CheckBox{Text="右键时预载文字和图片（取消菜单也会传入）",
+          Checked=File.Exists(MenuFlag),Left=16,Top=74,Width=536,Height=33,ForeColor=ink,Cursor=Cursors.Hand,TabIndex=2};
+        preferences.Controls.Add(rightPaste);
+        bool savingPaste=false;
+        rightPaste.CheckedChanged+=delegate{
+          if(preview||savingPaste)return;
+          try{SaveClipOption(MenuFlag,rightPaste.Checked);}
+          catch{savingPaste=true;rightPaste.Checked=File.Exists(MenuFlag);savingPaste=false;info.Text="无法保存右键粘贴设置。";info.ForeColor=Color.Firebrick;}
+        };
         var relay=ActionAt(preferences,"公网转发设置",319,38,242);
         relay.Height=34;
 
         bool savingHistory=false;
         winV.CheckedChanged+=delegate{
           if(preview||savingHistory)return;
-          try{SaveHistory(winV.Checked);}
+          try{SaveClipOption(HistoryFlag,winV.Checked);}
           catch{savingHistory=true;winV.Checked=IncludeHistory;savingHistory=false;info.Text="无法保存 Win+V 设置。";info.ForeColor=Color.Firebrick;}
         };
         var keep=new CheckBox{Name="KeepTray",Text="关闭窗口后驻留系统托盘",Checked=demo||KeepTray,Left=16,Top=7,Width=302,Height=32,

@@ -200,7 +200,7 @@ def main():
         cwd = args.C.resolve(strict=True) if args.C else Path.cwd()
         if args.check and not args.C and not cwd.is_relative_to(ROOT):
             cwd = ROOT
-        directory = None if args.H else remote_dir(cwd)
+        directory = None if args.H or (not args.C and not ROOT.is_mount() and cwd in (ROOT, Path.home(), Path("/workspace"))) else remote_dir(cwd)
         if args.d:
             return launch(args.d, script, directory)
         argv, data = command(script, directory)

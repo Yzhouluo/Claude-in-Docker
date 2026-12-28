@@ -19,5 +19,5 @@ Host cid-windows
     ServerAliveCountMax 3
 Match originalhost cid-windows !command "*"
     RequestTTY yes
-    RemoteCommand powershell.exe -NoLogo -NoProfile -NoExit -Command "[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false); Import-Module PSReadLine; Set-PSReadLineOption -HistorySaveStyle SaveNothing; Set-Location C:\CIDWork\code"
+    RemoteCommand powershell.exe -NoLogo -NoProfile -NoExit -Command "[Console]::InputEncoding=[Console]::OutputEncoding=$OutputEncoding=[Text.UTF8Encoding]::new($false); Import-Module PSReadLine; Set-PSReadLineOption -HistorySaveStyle SaveNothing; if (Test-Path C:\CIDWork\code -ErrorAction SilentlyContinue) { Set-Location C:\CIDWork\code }"
 Host *

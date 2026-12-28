@@ -113,6 +113,17 @@ namespace ClaudeInDocker {
               Back();
               if(await decision||current!=original)throw new InvalidOperationException("cancel");
             }
+            if(route=="ssh"){
+              var original=current;
+              ProjectManager(true);await Task.Delay(125);
+              if(previous!=original)throw new InvalidOperationException("projects");
+              AuditLayout(current,"host-projects");
+              using(var shot=new Bitmap(ClientSize.Width,ClientSize.Height)){
+                DrawToBitmap(shot,ClientRectangle);
+                shot.Save(System.IO.Path.Combine(Root,@"local\qa\console-projects.png"),System.Drawing.Imaging.ImageFormat.Png);
+              }
+              Back();
+            }
             if(route=="credentials"){
               var original=current;
               SecondFactor(null,null,true,true);

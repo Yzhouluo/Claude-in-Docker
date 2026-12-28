@@ -25,7 +25,10 @@ namespace ClaudeInDocker {
       LabelAt(f,"更改 SSH 权限会重建桌面，请先保存工作。",25,353,595,36,10,Ink,true);
       bool armed=false;
       var back=ActionAt(f,"返回",24,467,110);
-      var check=ActionAt(f,"测试连接",265,467,153);
+      var projects=ActionAt(f,"项目权限",146,467,128);
+      bool installed=preview||System.IO.File.Exists(System.IO.Path.Combine(Root,"windows","ProjectManager.ps1"));
+      projects.Click+=delegate{ProjectManager(preview);};
+      var check=ActionAt(f,"测试连接",286,467,132);
       var toggle=ActionAt(f,"开启 SSH",432,467,188,true);
       bool busy=false,on=false,ready=false,loaded=false;
       Action sync=delegate{
@@ -33,6 +36,7 @@ namespace ClaudeInDocker {
         back.Text=armed?"取消":"返回";
         toggle.Enabled=!busy&&loaded&&(on||ready);
         back.Enabled=!busy;
+        projects.Enabled=installed&&!busy&&!armed&&loaded;
         check.Enabled=!armed&&!busy&&loaded&&on;
       };
       Func<string,Task> run=async delegate(string op){
@@ -47,10 +51,10 @@ namespace ClaudeInDocker {
           if(f.IsDisposed)return;
           on=bool.Parse(a[0]);bool remote=bool.Parse(a[1]);ready=bool.Parse(a[2]);loaded=true;
           state.Text=(on?"SSH 已授权":"SSH 已关闭")+(remote?"  ·  公网转发已开启":"  ·  仅本机");
-          warning.Text="开启后，桌面应用"+(remote?"和通过公网验证的用户":"")+"可用 cid_hostrun 在 Windows 执行命令，读写 C:\\CIDWork\\code。此模式下 Debian 停用 sudo。";
+          warning.Text="开启后，桌面应用"+(remote?"和通过公网验证的用户":"")+"可用 cid_hostrun 在 Windows 执行命令，访问已授权项目。此模式下 Debian 停用 sudo。";
           note.Text=failed?(op=="check"?"连接失败，请检查桌面和 Windows OpenSSH。" :reason??"操作未完成。请检查管理员授权、桌面状态及工作账户权限。"):
             !ready?"请检查 Windows OpenSSH 及中转密码与验证器配置。":op=="check"?"连接成功，宿主机命令可用。":
-            on?"共享目录 /workspace/code。SCP 示例见桌面《Windows SSH 使用说明》。":"开启时需要 Windows 管理员确认。共享目录为 /workspace/code。";
+            !installed?"请完整升级安装目录和桌面镜像，再使用项目权限。":on?"在「项目权限」管理共享范围。SCP 示例见桌面《Windows SSH 使用说明》。":"开启时需要 Windows 管理员确认。默认共享目录为 /workspace/code。";
           if(!failed&&(op=="pair"||op=="revoke")&&session!=null)session.DesktopChanged(false);
         }catch{loaded=false;note.Text="读取失败，请返回后重试。";}
         finally{if(!f.IsDisposed){busy=false;armed=false;sync();}}
