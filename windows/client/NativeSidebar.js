@@ -2,10 +2,10 @@
   if(window!==top || location.origin!=="@ORIGIN@" || location.pathname!=="/") return;
   const send=window.chrome.webview.postMessage.bind(window.chrome.webview);
   const invoke=name=>send("@SCOPE@"+name);
-  // Capture physical context-menu gestures only. Keep the scoped sender
+  // Capture physical pointer gestures only. Keep the scoped sender
   // private, and leave Selkies' pointer handling completely untouched.
-  let menu=null;
-  const cancelMenu=()=>{menu=null};
+  let menu=null,click=null;
+  const cancelMenu=()=>{menu=null;click=null};
   const onDesktop=e=>window.cid?.clipboard?.owns({target:document.activeElement}) &&
     !e.target.closest?.("#cid-tools,#cid-clip-message,button,a,select,[role=dialog]");
   addEventListener("blur",cancelMenu,true);
@@ -13,14 +13,24 @@
   addEventListener("pointercancel",cancelMenu,true);
   addEventListener("pointerdown",e=>{
     if(!e.isTrusted || e.pointerType!=="mouse" || !onDesktop(e)){cancelMenu();return}
+    click=null;
+    if(menu&&performance.now()-menu.at>14000)menu=null;
     if(e.button===2){
       menu={x:e.clientX,y:e.clientY,at:performance.now()};
       invoke("menu-start");
     }else if(menu && e.button===0)menu.select=true;
-    else cancelMenu();
+    else if(e.button===0 && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey){
+      click={x:e.clientX,y:e.clientY,at:performance.now()};
+      invoke("click-start");
+    }else cancelMenu();
   },true);
   addEventListener("pointerup",e=>{
-    if(!menu || !e.isTrusted || e.pointerType!=="mouse")return;
+    if(!e.isTrusted || e.pointerType!=="mouse")return;
+    if(click && e.button===0){
+      const p=click;click=null;
+      if(performance.now()-p.at<800 && Math.hypot(e.clientX-p.x,e.clientY-p.y)<8 && onDesktop(e))invoke("click-end");
+    }
+    if(!menu)return;
     if(performance.now()-menu.at>14000 || !onDesktop(e)){cancelMenu();return}
     if((e.button===0 && menu.select) ||
        (e.button===2 && Math.hypot(e.clientX-menu.x,e.clientY-menu.y)>12)){

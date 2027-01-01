@@ -24,7 +24,7 @@ namespace ClaudeInDocker {
     }
     protected override void OnActivated(EventArgs e){base.OnActivated(e);BindKeys(true);}
     protected override void OnDeactivate(EventArgs e){BindKeys(false);base.OnDeactivate(e);}
-    protected override void OnHandleDestroyed(EventArgs e){BindKeys(false);base.OnHandleDestroyed(e);}
+    protected override void OnHandleDestroyed(EventArgs e){RemoveClipboardFormatListener(Handle);BindKeys(false);base.OnHandleDestroyed(e);}
     void OpenDashboard(){
       if(!Visible||!Enabled)return;
 #if CID_LAB
@@ -64,6 +64,8 @@ namespace ClaudeInDocker {
           if(!Enabled||IsDisposed||!Visible||core.Source!=Origin+"/")return;
           switch(command){
             case "state":UpdateNativeLabel();break;
+              case "click-start":BeginMenuCopy(true);break;
+              case "click-end":FinishButtonCopy();break;
               case "menu-start":BeginMenuCopy();break;
               case "menu-copy":FinishMenuCopy();break;
             case "fullscreen":ToggleScreen();break;

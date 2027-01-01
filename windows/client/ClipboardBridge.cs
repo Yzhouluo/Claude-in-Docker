@@ -16,9 +16,11 @@ using System.Runtime.InteropServices;
 namespace ClaudeInDocker {
   public partial class DesktopWindow {
     const int FileLimit=128*1024*1024, WireLimit=12*1024*1024, ClipLimit=8*1024*1024;
-    const string ClipTypes=" txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql jpg jpeg png gif bmp webp tif tiff pdf docx xlsx pptx odt ods odp c h cpp hpp rs go java css ts tsx jsx rb r swift kt dart scala zip gz tar tgz 7z mp3 wav ogg mp4 mkv mov webm ";
+    const string ClipTypes=" txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql jpg jpeg png gif bmp webp tif tiff pdf docx xlsx pptx odt ods odp c h cpp hpp rs go java css ts tsx jsx rb r swift kt dart scala zip gz tar tgz 7z mp3 wav ogg mp4 mkv mov webm html htm svg avif heic heif ico jfif jxl psd ai eps doc xls ppt rtf epub mobi pages numbers mdx org adoc ipynb jsonl ndjson json5 parquet feather db sqlite sqlite3 bak diff patch properties conf py pyi sh bash zsh fish js mjs cjs vue svelte scss sass less mts cts php lua pl cs csproj sln fs gradle kts m mm cc cxx hxx hh cu zig asm proto graphql gql lock sum mod make cmake sqlitedb bib ris eml ics vcf srt vtt ass ttf otf woff woff2 rar bz2 xz zst lz4 tbz tbz2 txz deb rpm apk wasm whl flac aac m4a opus aiff wma avi m4v mpg mpeg flv wmv ";
+    const string PlainNames=" readme license licence changelog makefile dockerfile containerfile gemfile procfile authors notice copying ";
     sealed class ClipFile {public int size {get;set;} [ScriptIgnore] public string path;public string name {get;set;} public string data {get;set;}}
     sealed class ClipItem {
+      public bool newer {get;set;}
       public string transfer {get;set;}
       public string ticket {get;set;}
       public string kind {get;set;} public string text {get;set;}
@@ -32,9 +34,9 @@ namespace ClaudeInDocker {
       GuardClip(!String.IsNullOrWhiteSpace(name)&&Encoding.UTF8.GetByteCount(name)<=220&&
         name.Trim()==name&&!name.StartsWith(".")&&!name.EndsWith(".")&&
         name.IndexOfAny(Path.GetInvalidFileNameChars())<0&&
-        !Regex.IsMatch(name,@"[\u007f\u202a-\u202e\u2066-\u2069]|^(aux|nul|con|prn|com[0-9¹²³]|lpt[0-9¹²³])\s*\.",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant)
-        && Regex.IsMatch(name,@"\.[a-zA-Z0-9]+$")&&
-        ClipTypes.Contains(" "+Path.GetExtension(name).Substring(1).ToLowerInvariant()+" "),"file");
+        !Regex.IsMatch(name,@"[\u007f\u202a-\u202e\u2066-\u2069]|^(aux|nul|con|prn|com[0-9¹²³]|lpt[0-9¹²³])\s*\.",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),"file");
+      GuardClip((name.IndexOf(' ')<0&&PlainNames.Contains(" "+name.ToLowerInvariant()+" "))||
+        (Regex.IsMatch(name,@"\.[a-zA-Z0-9]+$")&&ClipTypes.Contains(" "+Path.GetExtension(name).Substring(1).ToLowerInvariant()+" ")),"format");
     }
     static void NoRedirection(string file){
       GuardClip(Regex.IsMatch(file,@"^[A-Za-z]:\\") && file.IndexOf(':',2)<0 &&
@@ -61,7 +63,7 @@ namespace ClaudeInDocker {
         foreach(string source in names){
           NoRedirection(source);
           string name=Path.GetFileName(source);
-          CheckItemName(name);GuardClip(seen.Add(name),"file");
+          CheckItemName(name);GuardClip(seen.Add(name),"duplicate");
           using(var f=new FileStream(source,FileMode.Open,FileAccess.Read,FileShare.Read)){
             GuardClip(f.Length<=remaining,"size");
             remaining-=(int)f.Length;
@@ -197,7 +199,7 @@ namespace ClaudeInDocker {
           }
           MarkDownload(target);
         }
-        if(total>ClipLimit)ClipNotice("文件已接收");
+
         Directory.SetLastWriteTimeUtc(dir,DateTime.UtcNow);
         var cb=new DataObject();cb.SetFileDropList(list);HistoryPolicy(cb,false);return cb;
       }catch{
@@ -218,6 +220,7 @@ namespace ClaudeInDocker {
     }
     static string HistoryFlag {get{return Path.Combine(PrivateFolder,"win-v.enabled");}}
     static bool IncludeHistory {get{return File.Exists(HistoryFlag);}}
+    static string ClickFlag {get{return Path.Combine(PrivateFolder,"click-copy.enabled");}}
     static string MenuFlag {get{return Path.Combine(PrivateFolder,"menu-paste.enabled");}}
     static uint menuBaseline;
     static void SaveClipOption(string path,bool enabled){
@@ -334,6 +337,19 @@ namespace ClaudeInDocker {
 #endif
       return GetClipboardSequenceNumber();
     }
+    // Observe only the sequence counter. Never read Windows content in the background.
+    [DllImport("user32.dll")] static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll")] static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
+    uint observedRevision;
+    readonly System.Diagnostics.Stopwatch winAge=new System.Diagnostics.Stopwatch();
+    void ObserveRevision(){
+      uint rev=Revision();
+      if(!winAge.IsRunning||observedRevision!=rev){observedRevision=rev;winAge.Restart();}
+    }
+    long SelectionAge(){
+      ObserveRevision();
+      return winAge.ElapsedMilliseconds;
+    }
     uint ResolveRevision(uint rev){
       uint next;
       for(int i=0;i<published.Count&&published.TryGetValue(rev,out next);i++)rev=next;
@@ -353,6 +369,7 @@ namespace ClaudeInDocker {
     }
     const string ClipState="window.cid?.clipboard?.owns({target:document.activeElement}) ? sessionStorage.getItem('cid.bind') : null";
     sealed class MenuGesture {
+      public bool button;
       public int epoch,started,sequence;
       public uint revision;
       public Task<string> ticket;
@@ -369,12 +386,12 @@ namespace ClaudeInDocker {
         if(state=="null"||!MenuCurrent(g))return null;
         var client=await ClipConnection(ClipSerializer().Deserialize<string>(state),g.epoch);
         if(!MenuCurrent(g))return null;
-        var reply=await SendClip(client,new {op="menu-start"});
+        var reply=await SendClip(client,new {op="menu-start",age=SelectionAge()});
         if(reply.kind!="armed"||!Regex.IsMatch(reply.ticket??"","^[a-f0-9]{32}$"))return null;
 #if CID_LAB
         if(clipboardTest)ClipTrace("armed "+g.sequence);
 #endif
-        if(menuGesture==g&&MenuCurrent(g)&&CanPrepare(g)){
+        if(!g.button&&!reply.newer&&menuGesture==g&&MenuCurrent(g)&&CanPrepare(g)){
           try{
             var source=await ReadForPaste(g.revision,true);
             if(source!=null)await PutClip(client,source,false,g.revision,g.epoch,g,reply.ticket);
@@ -386,16 +403,53 @@ namespace ClaudeInDocker {
       }catch(Exception){return null;}
       finally{clipGate.Release();}
     }
-    void BeginMenuCopy(){
+    bool ButtonSync(){
+#if CID_LAB
+      if(clipboardTest)return true;
+#endif
+      return File.Exists(ClickFlag);
+    }
+    void BeginMenuCopy(bool button=false){
       menuGesture=null;
-      if(!ClipFocused()||clipPending!=0)return;
-      var g=new MenuGesture{epoch=clipEpoch,started=Environment.TickCount,
+      if(!ClipFocused()||clipPending!=0||(button&&!ButtonSync()))return;
+      var g=new MenuGesture{button=button,epoch=clipEpoch,started=Environment.TickCount,
         sequence=++clipSequence,revision=Revision()};
       menuGesture=g;g.ticket=ArmMenu(g);
     }
+    async void FinishButtonCopy(){
+      var g=menuGesture;
+      if(g==null||!g.button)return;
+      menuGesture=null;
+      try{
+        var ticket=await g.ticket;
+        if(ticket==null)return;
+        // Short retries for apps that write their selection asynchronously.
+        // Never hold up keyboard shortcuts while waiting for an app.
+        foreach(int delay in new[]{65,160,280}){
+          await Task.Delay(delay);
+          if(!MenuCurrent(g)||!ButtonSync()||clipPending!=0||!clipGate.Wait(0))return;
+          try{
+            if(!MenuCurrent(g)||clipClient==null||await view.CoreWebView2.ExecuteScriptAsync(ClipState)=="null")return;
+            if(!MenuCurrent(g))return;
+            var item=await SendClip(clipClient,new {op="click-text",ticket=ticket});
+            if(item.kind=="none")continue;
+            if(item.kind!="text"||!MenuCurrent(g)||!ButtonSync())return;
+            Bitmap unused;
+            var data=ToLocal(item,out unused);
+            HistoryPolicy(data,false);
+            if(!MenuCurrent(g)||await view.CoreWebView2.ExecuteScriptAsync(ClipState)=="null"||!MenuCurrent(g))return;
+            PublishClipboard(data);Published(g.revision,item);
+#if CID_LAB
+            if(clipboardTest)ClipTrace("button text");
+#endif
+            return;
+          }finally{clipGate.Release();}
+        }
+      }catch(Exception){ /* A missed gesture must leave the current clipboard intact. */ }
+    }
     async void FinishMenuCopy(){
       var g=menuGesture;menuGesture=null;
-      if(g==null||clipPending!=0||!MenuCurrent(g))return;
+      if(g==null||g.button||clipPending!=0||!MenuCurrent(g))return;
       Bitmap owned=null;
       clipPending++;
       await clipGate.WaitAsync();
@@ -411,6 +465,7 @@ namespace ClaudeInDocker {
           await DownloadFiles(clipClient,result,g.revision,g.epoch):ToLocal(result,out owned);
         if(g.epoch!=clipEpoch||g.revision!=Revision())return;
         await PublishIfCurrent(data,g.revision,g.epoch);Published(g.revision,result);
+        if(result.files!=null)ClipNotice("已复制 "+result.files.Count+" 个文件，可在 Windows 粘贴");
 #if CID_LAB
         if(clipboardTest){testClipCount++;ClipTrace("menu "+result.kind);}
 #endif
@@ -431,6 +486,7 @@ namespace ClaudeInDocker {
 #if CID_LAB
       if(clipboardTest)ClipTrace("native key "+e.KeyCode);
 #endif
+      ++clipSequence;
       menuGesture=null;
       string command=(e.KeyCode==Keys.C?"copy":"paste")+(e.Shift&&!insert?"shift":"");
       // Reserve a place before awaiting WebView2. A fast V must not cancel C.
@@ -447,7 +503,9 @@ namespace ClaudeInDocker {
         case "busy":return "剪贴板正被占用，请稍后重试。";
         case "prepare":return "右键预载未完成，请用 Ctrl+V 粘贴。";
         case "size":return "文字最多 1 MiB，图片 8 MiB，文件合计 128 MiB，最多 8 个。";
-        case "file":return "仅支持本地普通文件。请检查格式、路径和文件名，或使用侧栏文件交换。";
+        case "duplicate":return "有同名文件，请分开复制。";
+        case "format":return "不支持此文件格式。请使用侧栏文件交换。";
+        case "file":return "请从主目录或工作区复制普通文件。文件夹、链接和部分格式请用侧栏文件交换。";
         case "empty":return "未找到可粘贴的文字、图片或文件。";
         case "image":return "图片暂时无法传递，请使用 PNG 或侧栏文件交换。";
         case "focus":return "焦点或剪贴板已变化，操作已取消。";
@@ -484,7 +542,7 @@ namespace ClaudeInDocker {
     void PublishClipboard(DataObject data){
 #if CID_LAB
       if(clipboardTest){
-        if(!liveClip){testData=data;testRevision++;return;}
+        if(!liveClip){testData=data;testRevision++;ObserveRevision();return;}
         GuardClip(OwnTestClipboard(),"focus");
         WriteFixtureData(data);return;
       }
@@ -545,9 +603,9 @@ namespace ClaudeInDocker {
         GuardClip(epoch==clipEpoch&&rev==Revision(),"focus");
         if(command.StartsWith("paste")){
           bool reused=false;
-          if(localTicket!=null&&rev==linkedRevision){
+          {
             try{
-              var ack=await SendClip(client,new {op="local",ticket=localTicket,shift=shift});
+              var ack=await SendClip(client,new {op="local",ticket=rev==linkedRevision?localTicket:null,shift=shift,age=SelectionAge()});
               GuardClip(ack.kind=="ok","connect");reused=true;
 #if CID_LAB
               if(clipboardTest)ClipTrace("reuse");
@@ -565,13 +623,22 @@ namespace ClaudeInDocker {
         }else{
           var result=await SendClip(client,new {op="copy",shift=shift,stream=true});
           GuardClip(epoch==clipEpoch,"focus");
-          if(result.kind=="none")return;
+#if CID_LAB
+          if(clipboardTest)ClipTrace("copy kind "+result.kind);
+#endif
+          if(result.kind=="none"){
+#if CID_LAB
+            if(clipboardTest)ClipTrace("no new X selection");
+#endif
+            return;
+          }
           CheckClipFocus();
           var data=result.kind=="download"||result.kind=="files"?
             await DownloadFiles(client,result,rev,epoch):ToLocal(result,out owned);
           GuardClip(epoch==clipEpoch&&rev==Revision(),"focus");
           if(result.kind!="download")CheckClipFocus();
           await PublishIfCurrent(data,rev,epoch);Published(rev,result);
+          if(result.files!=null)ClipNotice("已复制 "+result.files.Count+" 个文件，可在 Windows 粘贴");
         }
 #if CID_LAB
         if(clipboardTest){testClipCount++;ClipTrace("ok "+testClipCount+" "+command+" "+latency.ElapsedMilliseconds+"ms");}
@@ -579,7 +646,7 @@ namespace ClaudeInDocker {
       }catch(Exception e){
         try{
 #if CID_LAB
-          if(clipboardTest)ClipTrace("error "+e.GetType().Name+" "+(e is ClipError?e.Message:""));
+          if(clipboardTest)ClipTrace("error "+e.GetType().Name+" "+(e is ClipError?e.Message:"")+" "+e.StackTrace);
 #endif
           if(epoch==clipEpoch){
             if(e is HttpRequestException||e is TaskCanceledException||(e is ClipError&&e.Message=="connect"))ResetClip();

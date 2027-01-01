@@ -11,6 +11,22 @@ try{
  . ./windows/Tools.ps1
  $dir="$env:LOCALAPPDATA\Programs\DockerDesktop\resources\bin"
  if(Test-Path "$dir\docker.exe"){$env:Path="$dir;$env:Path"}
+ & {
+    $root=Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
+    $file=Join-Path $root 'local/admin.enabled'
+    [IO.Directory]::CreateDirectory((Split-Path $file))|Out-Null
+    try{
+      Assert-Contract (!(Test-CidSudoMode 'hostrun')) 'SSH without sudo by default'
+      [IO.File]::WriteAllText($file,'cid-sudo-v1')
+      Assert-Contract ((Test-CidSudoMode 'local') -and !(Test-CidSudoMode 'hostrun')) 'existing sudo grant unchanged'
+      [IO.File]::WriteAllText($file,'cid-sudo-ssh-v1')
+      Assert-Contract ((Test-CidSudoMode 'hostrun') -and !(Test-CidSudoMode 'combined')) 'explicit local SSH sudo only'
+    }finally{
+      [IO.File]::Delete($file)
+      [IO.Directory]::Delete((Split-Path $file))
+      [IO.Directory]::Delete($root)
+    }
+ }
  foreach($mode in 'local','remote','hostrun','combined'){
    $args2=Get-CidStack $mode ($mode -eq 'local')
    $cfg=docker @args2 config --format json | ConvertFrom-Json -AsHashtable

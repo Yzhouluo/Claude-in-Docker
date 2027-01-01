@@ -30,10 +30,8 @@ incoming={}
 TEXT=1024*1024
 MAX_PIXELS=16*1024*1024
 SOCK='/tmp/cid-runtime/clipboard.sock'
-allowed=set(('txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql '
-             'jpg jpeg png gif bmp webp tif tiff pdf docx xlsx pptx odt ods odp '
-             'c h cpp hpp rs go java css ts tsx jsx rb r swift kt dart scala '
-             'zip gz tar tgz 7z mp3 wav ogg mp4 mkv mov webm').split())
+allowed=set('txt md rst csv tsv json xml yaml yml toml log ini cfg tex sql jpg jpeg png gif bmp webp tif tiff pdf docx xlsx pptx odt ods odp c h cpp hpp rs go java css ts tsx jsx rb r swift kt dart scala zip gz tar tgz 7z mp3 wav ogg mp4 mkv mov webm html htm svg avif heic heif ico jfif jxl psd ai eps doc xls ppt rtf epub mobi pages numbers mdx org adoc ipynb jsonl ndjson json5 parquet feather db sqlite sqlite3 bak diff patch properties conf py pyi sh bash zsh fish js mjs cjs vue svelte scss sass less mts cts php lua pl cs csproj sln fs gradle kts m mm cc cxx hxx hh cu zig asm proto graphql gql lock sum mod make cmake sqlitedb bib ris eml ics vcf srt vtt ass ttf otf woff woff2 rar bz2 xz zst lz4 tbz tbz2 txz deb rpm apk wasm whl flac aac m4a opus aiff wma avi m4v mpg mpeg flv wmv'.split())
+plain_names=set('readme license licence changelog makefile dockerfile containerfile gemfile procfile authors notice copying'.split())
 uploads={}
 staging=[]
 owner_serial=0
@@ -64,8 +62,8 @@ def filename(name):
     check(isinstance(name,str) and 0<len(name.encode('utf8'))<=220 and
           not re.search(r'[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]',name)
           and name==name.strip() and not name.startswith('.') and not name.endswith('.')
-          and not re.match(r'(?i)^(aux|nul|con|prn|com[0-9]|lpt[0-9])(?:\.|$)',name)
-          and '.' in name and name.rsplit('.',1)[1].lower() in allowed,'file')
+          and not re.match(r'(?i)^(aux|nul|con|prn|com[0-9¹²³]|lpt[0-9¹²³])\s*(?:\.|$)',name)
+          and (name.lower() in plain_names or ('.' in name and name.rsplit('.',1)[1].lower() in allowed)),'file')
     return name
 
 
@@ -192,13 +190,16 @@ def read_clip(stream=False):
     if clipboard.wait_is_uris_available():
         uris=clipboard.wait_for_uris()
         if uris and any(u.startswith('file:') for u in uris):
-            check(len(uris)<=8,'file')
+            check(len(uris)<=8,'size')
             remaining=FILE_LIMIT if stream else LIMIT
             files=[]
             streams=[] if stream else None
             try:
+                seen=set()
                 for uri in uris:
                     item,n=read_item(uri,remaining,streams)
+                    check(item['name'].casefold() not in seen,'duplicate')
+                    seen.add(item['name'].casefold())
                     remaining-=n
                     files.append(item)
                 if not stream:
@@ -350,6 +351,19 @@ def stage(obj,shift):
         raise
 
 
+def newer_selection(obj):
+    # Compare elapsed times, not clock times. The two machines need not agree
+    # on an epoch, time zone, or daylight saving time. PRIMARY never counts.
+    age=obj.get('age',0)
+    if type(age) is not int or not last_change or age<=0:
+        return False
+    if (time.monotonic()-last_change)*1000>=age:
+        return False
+    serial=owner_serial
+    ok,types=clipboard.wait_for_targets()
+    return ok and bool(types) and serial==owner_serial
+
+
 def handle(obj):
     global local_ticket
     clean()
@@ -372,7 +386,32 @@ def handle(obj):
             menu_marks.pop(next(iter(menu_marks)))
         ticket=secrets.token_hex(16)
         menu_marks[ticket]=(owner_serial,time.monotonic()+15)
-        return dict(kind='armed',ticket=ticket)
+        return dict(kind='armed',ticket=ticket,newer=newer_selection(obj))
+    if obj['op']=='click-text':
+        # One foreground click, no polling outside the gesture. Do not request
+        # a text fallback for a file, an image, or a password manager item.
+        pump()
+        token=obj.get('ticket')
+        mark=menu_marks.get(token)
+        now=time.monotonic()
+        if not mark or mark[1]-now<13.5 or owner_serial==mark[0]:
+            return dict(kind='none')
+        menu_marks.pop(token,None)
+        serial=owner_serial
+        ok,types=clipboard.wait_for_targets()
+        names={a.name().lower() for a in types} if ok else set()
+        if not names or any(name.startswith(('image/','x-special/','text/uri-list','application/x-qt-image'))
+                or any(word in name for word in ('secret','sensitive','password','keepass','concealed',
+                                                 'excludeclipboard','x-kde-passwordmanagerhint'))
+                for name in names):
+            return dict(kind='none')
+        if not any(x=='utf8_string' or x.startswith('text/plain') for x in names):
+            return dict(kind='none')
+        text=clipboard.wait_for_text()
+        pump()
+        if not text or serial!=owner_serial or len(text.encode('utf8'))>TEXT:
+            return dict(kind='none')
+        return dict(kind='text',text=text,ticket=remember())
     if obj['op']=='menu-copy':
         # Only the CLIPBOARD selection matters. PRIMARY changes on selection
         # alone. Never synthesize Ctrl+C or return the pre-menu contents.
@@ -397,8 +436,9 @@ def handle(obj):
         return dict(kind='none')
     if obj['op']=='local':
         pump()
-        check(local_ticket and local_ticket[0]==obj.get('ticket') and owner_serial==local_ticket[1]
-              and time.monotonic()<local_ticket[2],'empty')
+        valid=(local_ticket and local_ticket[0]==obj.get('ticket') and owner_serial==local_ticket[1]
+               and time.monotonic()<local_ticket[2])
+        check(valid or newer_selection(obj),'empty')
         press('v',shift)
         return dict(kind='ok')
     if obj['op']=='copy':

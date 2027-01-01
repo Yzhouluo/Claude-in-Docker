@@ -15,6 +15,8 @@ function New-CidCandidate([string]$BuildTag='candidate') {
     if($LASTEXITCODE){throw "Candidate build failed. See $log"}
     $built=docker image inspect --format '{{.Id}}' "claude-in-docker/desktop:$BuildTag"
     Test-CidImage $built
+    docker run --pull never --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint /bin/sh $built -ec 'for cfg in /etc/cid/ssh_config /etc/ssh/ssh_config.d/10-cid.conf; do test "$(stat -c %u:%g:%a "$cfg")" = 0:0:644; done;'
+    if($LASTEXITCODE){throw 'Unexpected SSH configuration permissions in candidate'}
     if($BuildTag -eq 'candidate'){'Candidate verified. Use apps apply to save the current data, switch images and restart.'}
 }
 function Set-CidImageTag([string]$Digest,[string]$Tag){

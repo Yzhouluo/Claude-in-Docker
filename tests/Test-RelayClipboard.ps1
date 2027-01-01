@@ -1,4 +1,5 @@
 #requires -Version 7.4
+param([ValidateRange(1,10)][int]$Repeat=1)
 # No real public connection, user volumes, desktop credentials or TOTP service.
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
@@ -21,7 +22,7 @@ try{
     $env:GOARCH='amd64';$env:GOOS='windows';$env:CGO_ENABLED='0'
     Push-Location remote/gateway
     try{
-        go test -buildvcs=false -timeout 130s -count=1 -run '^TestIsolatedClipboardDesktop$' -v .
+        go test -buildvcs=false -timeout 130s "-count=$Repeat" -run '^TestIsolatedClipboardDesktop$' -v .
         if($LASTEXITCODE){throw 'Loopback relay verification failed'}
     }finally{Pop-Location}
 }finally{

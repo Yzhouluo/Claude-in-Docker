@@ -71,17 +71,18 @@ def check(keys):
 
 def install(key,version):
     # Never trust a caller-provided URL, package path, digest or APT flag.
-    if os.geteuid()!=0 or key not in ("cli","desktop") or not re.fullmatch(VERSION,version):
+    if os.geteuid()!=0 or key not in NAMES or not re.fullmatch(VERSION,version):
         raise ValueError()
     ENV["HOME"]="/root"
     with open("/run/cid-claude-update.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        if key=="desktop":
+        if key in PACKAGES:
+            package,source=PACKAGES[key]
             run("/usr/bin/dpkg","--compare-versions",installed(key),"lt",version)
-            opts=apt_flags("claude")
+            opts=apt_flags(source)
             run("/usr/bin/apt-get", *opts, "update",timeout=100)
             run("/usr/bin/apt-get", *opts, "-y","--no-remove","--only-upgrade","install",
-                "claude-desktop="+version,timeout=1200)
+                package+"="+version,timeout=1200)
             if installed(key)!=version: raise ValueError()
         else:
             found,digest=code_release()
@@ -102,7 +103,7 @@ def gui():
     import gi,threading
     gi.require_version("Gtk","3.0")
     from gi.repository import Gtk,GLib
-    win=Gtk.Dialog(title="CǐD · 更新 Claude")
+    win=Gtk.Dialog(title="CǐD · 应用更新")
     win.set_position(Gtk.WindowPosition.CENTER)
     win.set_icon_name("cid")
     win.set_border_width(16)
@@ -111,7 +112,7 @@ def gui():
     title=Gtk.Label(xalign=0)
     box.pack_start(title,False,False,0)
     labels={}
-    for k in ("desktop","cli"):
+    for k in NAMES:
         label=Gtk.Label(xalign=0)
         labels[k]=label
         box.pack_start(label,False,False,0)
@@ -145,15 +146,15 @@ def gui():
             pending.clear()
         elif pending:
             heading("发现新版本")
-            note.set_text("请先保存工作并退出 Claude。立即更新将使用 Debian 的 sudo 权限，仅更新上方列出新版的应用。")
+            note.set_text("请先保存工作并关闭待更新的应用。立即更新将使用 Debian 的 sudo 权限，仅更新上方列出新版的应用。")
         else:
             heading("已是最新版本" if all(r["state"]=="current" for r in rows) else "无需更新")
             if updating[0]:heading("更新完成")
-            note.set_text("请重新打开 Claude 以使用新版。" if updating[0] else "已核对稳定版，无需安装或重启。")
+            note.set_text("重新打开应用即可使用新版。" if updating[0] else "已核对稳定版，无需安装或重启。")
         if pending and subprocess.run(["/usr/bin/sudo","-n","-l","/usr/local/bin/cid-updates","--install",*pending[0]],
                                       stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL).returncode:
             pending.clear()
-            note.set_text("当前桌面未授权 sudo，请从 Windows 控制台的「检查与更新」应用新版。")
+            note.set_text("当前桌面未授权 sudo，请从 Windows 控制台的「系统维护」应用新版。")
         action.set_label("立即更新" if pending else "重新检查")
         action.set_sensitive(True)
         close.set_sensitive(True)
@@ -165,12 +166,12 @@ def gui():
                 if installed(key)!=version: raise ValueError()
         except (OSError,ValueError,IndexError,subprocess.SubprocessError):
             failed=True
-        GLib.idle_add(done,check(("desktop","cli")),failed)
+        GLib.idle_add(done,check(NAMES),failed)
     def begin():
         updating[0]=bool(pending)
         action.set_sensitive(False)
         close.set_sensitive(not pending)
-        heading("正在下载、验证并安装…" if pending else "正在检查 Claude 稳定版…")
+        heading("正在下载、验证并安装…" if pending else "正在检查应用稳定版…")
         note.set_text("更新期间请保持桌面运行。" if pending else "正在核对软件源和本机版本，不会自动安装。")
         threading.Thread(target=work,args=(list(pending),),daemon=True).start()
     win.connect("delete-event",lambda *_:not close.get_sensitive())

@@ -8,7 +8,7 @@ export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_DESKTOP=xfce DESKTOP_SESSION=xfce
 export GTK_IM_MODULE=fcitx QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
 export PATH="$HOME/.local/bin:$PATH"
 export BROWSER=/usr/bin/google-chrome-stable
-export DISABLE_AUTOUPDATER=1
+if [ "${CID_SUDO:-0}" = 1 ]; then unset DISABLE_AUTOUPDATER; else export DISABLE_AUTOUPDATER=1; fi
 export SHELL=/bin/bash
 dbus-update-activation-environment DISPLAY XAUTHORITY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP GTK_IM_MODULE QT_IM_MODULE XMODIFIERS || true
 xdg-user-dirs-update

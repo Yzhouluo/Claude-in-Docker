@@ -134,6 +134,22 @@ namespace ClaudeInDocker {
       }
       if(manual)await core.ExecuteScriptAsync("cid.clipboard.toggle()");
     }
+    async Task ButtonTest(string mode,bool manual=false){
+      var core=view.CoreWebView2;
+      Fixture("wmctrl -a 'Clipboard demo'; echo "+mode+" > /tmp/clip-mode; : >/tmp/clip-feedback");
+      await WaitForViewer();
+      PublishClipboard(PrivateText("CiD QA"));
+      if(manual)await core.ExecuteScriptAsync("cid.clipboard.toggle()");
+      {
+        await MouseTest("\"x\":360,\"y\":250");
+        if(!Fixture("cat /tmp/clip-feedback").Contains(mode))throw new Exception("button click "+mode);
+        bool send=!manual&&(mode=="click-link"||mode=="click-later");
+        var item=ReadLocal(CurrentClipboard());
+        if(item.kind!="text"||item.text!=(send?"https://example.invalid/copy":"CiD QA"))throw new Exception("button result "+mode);
+        ClipTrace("PASS copy button "+mode+(manual?" manual":""));
+      }
+      if(manual)await core.ExecuteScriptAsync("cid.clipboard.toggle()");
+    }
     async Task LargePair(){
       Fixture("echo big > /tmp/clip-mode; : > /tmp/clip-feedback");
       int start=testClipCount;
@@ -266,13 +282,30 @@ namespace ClaudeInDocker {
         if(testClipCount!=start+3||!Fixture("cat /tmp/clip-feedback").Contains("4ddbd05dc72abd88"))
           throw new Exception("rapid C VV");
         ClipTrace("PASS immediate copy, paste, paste");
-        // Changing the X selection must invalidate a previously valid ticket.
+        // App buttons update X11 without a matching host accelerator.
         Fixture("printf changed | xclip -selection clipboard -in -quiet >/tmp/clip-x.log 2>&1 &");
         await Task.Delay(160);
         Fixture(": > /tmp/clip-feedback");
         await WaitForViewer();await KeyTest("^v");
-        if(!Fixture("cat /tmp/clip-feedback").Contains("4ddbd05dc72abd88"))throw new Exception("stale selection");
-        ClipTrace("PASS stale selection fallback");
+        if(!Fixture("cat /tmp/clip-feedback").Contains("d67e2e944994496c"))throw new Exception("newer Debian selection");
+        ClipTrace("PASS newer Debian selection wins over Windows and stale ticket");
+        await ButtonTest("click-noop");
+        await ButtonTest("click-image");
+        await ButtonTest("click-file");
+        await ButtonTest("click-private");
+        await ButtonTest("click-link",true);
+        await ButtonTest("click-link");
+        await ButtonTest("click-later");
+        await KeyTest("^v");
+        if(!Fixture("cat /tmp/clip-feedback").Contains("a802a2b15df015e5"))throw new Exception("button paste");
+        PublishClipboard(PrivateText("CiD QA"));
+        await KeyTest("^v");
+        if(!Fixture("cat /tmp/clip-feedback").Contains("4e0a06d9c7e11bbb"))throw new Exception("Windows selection");
+        foreach(string f in new[]{"笔记.html","main.py","code.js","inspect.sh","archive.rar","README","Makefile"})CheckItemName(f);
+        foreach(string f in new[]{"a.exe","bad.lnk","bad.cmd","a.bat","NUL.txt","../jump.txt","hidden.url",".secret.txt"}){
+          try{CheckItemName(f);throw new Exception("unsafe file");}catch(ClipError){}
+        }
+        ClipTrace("PASS button paste, newer Windows selection and file types");
         ClipTrace("PASS all native shortcuts and rejection without key; "+(liveClip?"Windows clipboard":"isolated DataObject"));
       }catch(Exception e){ClipTrace("FAIL "+e.GetType().Name+" "+(e.GetType()==typeof(Exception)?e.Message:""));}
       finally{

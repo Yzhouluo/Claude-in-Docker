@@ -55,7 +55,9 @@ def check_gesture(call, cookie, proof, mode):
             msg=send(dict(op="copy",shift=shift))
             wait("verified-"+str(2*n))
             if msg.get("kind")!=kind:
-                raise RuntimeError("Bad transfer type for "+kind)
+                actual=msg.get("kind")
+                if actual not in ("text","png","files","none","ok","download"):actual="unknown"
+                raise RuntimeError(f"Expected {kind}, received {actual}")
             if kind=="text":
                 sample="CǐD 中文测试 🖼\nline two"
                 assert msg["text"]==sample

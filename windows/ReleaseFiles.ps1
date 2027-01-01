@@ -45,6 +45,14 @@ function Get-CidPrivateMarkers([string]$Root){
         $file=Join-Path $secrets $name
         if([IO.File]::Exists($file)){[IO.File]::ReadAllLines($file)|Where-Object {$_.Length -ge 7 -and $_ -ne 'host.docker.internal'}}
     }
+    $jumps=Join-Path $Root 'local/hostrun/jumps.json'
+    if([IO.File]::Exists($jumps)){
+        foreach($hostEntry in ([IO.File]::ReadAllText($jumps)|ConvertFrom-Json).items){
+            foreach($value in $hostEntry.id,$hostEntry.ip,$hostEntry.key){
+                if($value -and $value.Length -ge 7){$value}
+            }
+        }
+    }
     $file=Join-Path $secrets 'node.json'
     if([IO.File]::Exists($file)){
         $endpoint=([IO.File]::ReadAllText($file)|ConvertFrom-Json).outbounds[0]

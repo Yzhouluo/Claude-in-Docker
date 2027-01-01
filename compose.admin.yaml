@@ -1,4 +1,4 @@
-# Explicit local opt-in. Never combined with Windows worker mounts.
+# Explicit local opt-in. Worker mounts require separate opt-in. Never with simultaneous relay and worker.
 services:
   desktop:
     security_opt: !override ["seccomp=./desktop/seccomp/chromium.json"]

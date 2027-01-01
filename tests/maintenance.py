@@ -6,7 +6,8 @@ import runpy, unittest
 root = Path(__file__).resolve().parents[1]
 probe = runpy.run_path(str(root/"desktop/root/usr/local/bin/cid-updates"))["probe"]
 src = (root/"tests/network.py").read_text(encoding="utf-8")
-scope = {}
+from types import SimpleNamespace
+scope = {"sys":SimpleNamespace(argv=[]),"tcp_only":False}
 exec(src[src.index("def evaluate("):src.index("risks,missing=evaluate")],scope)
 evaluate = scope["evaluate"]
 
@@ -28,6 +29,12 @@ class Reports(unittest.TestCase):
         for i in range(1,4):
             a["http"+str(i)]=[("http/1.1","http/2","http/3")[i-1],"TLSv1.3",a["tlsIP"]]
         self.assertEqual(evaluate(a),([],[]))
+        scope["sys"].argv=["--paired-ssh"]
+        try:
+            self.assertIn("ssh",evaluate(a)[1])
+            self.assertEqual(evaluate({**a,"ssh":"OPEN"}),([],[]))
+        finally:
+            scope["sys"].argv=[]
         for key,value,expected in (("webRTC-STUN","b"*16,"egress"),("dnsDockerTCP",[0,1],"dockerDNS"),
                                    ("dnsLocal",[0,1],"dnsPolicy"),("dockerAPI","OPEN","dockerAPI")):
             self.assertIn(expected,evaluate({**a,key:value})[0])

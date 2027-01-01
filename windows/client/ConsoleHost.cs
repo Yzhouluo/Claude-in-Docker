@@ -123,6 +123,14 @@ namespace ClaudeInDocker {
                 shot.Save(System.IO.Path.Combine(Root,@"local\qa\console-projects.png"),System.Drawing.Imaging.ImageFormat.Png);
               }
               Back();
+              JumpManager(true);await Task.Delay(125);
+              if(previous!=original)throw new InvalidOperationException("jump hosts");
+              AuditLayout(current,"host-jumps");
+              using(var shot=new Bitmap(ClientSize.Width,ClientSize.Height)){
+                DrawToBitmap(shot,ClientRectangle);
+                shot.Save(System.IO.Path.Combine(Root,@"local\qa\console-jumps.png"),System.Drawing.Imaging.ImageFormat.Png);
+              }
+              Back();
             }
             if(route=="credentials"){
               var original=current;

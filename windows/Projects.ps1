@@ -172,7 +172,11 @@ function Invoke-CidProjectUpdate($Request,[string]$Install,[string]$Dir,$User){
             Set-CidProjectAcl $row.path $User.SID $access $undo
         }
         if(!('WorkerNetwork' -as [type])){Add-Type -Path "$Install\windows\WorkerNetwork.cs"}
-        [WorkerNetwork]::Apply($sidValue,$true)
+        if([IO.File]::Exists("$Dir\jumps.json")){
+            . "$Install\windows\JumpHosts.ps1"
+            $jumpPolicy=Get-CidJumps $Dir
+            Set-CidJumpNetwork $jumpPolicy $sidValue
+        }else{[WorkerNetwork]::Apply($sidValue,$true)}
         $policy.revision++
         $entry=[ordered]@{time=[DateTime]::Now.ToString('yyyy-MM-dd HH:mm');op=$Request.op;path=$change.next.path;before=$change.old.path;mode=$change.next.mode}
         $policy.history=@(@($entry)+@($policy.history)|Select-Object -First 100)

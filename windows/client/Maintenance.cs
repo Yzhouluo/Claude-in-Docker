@@ -101,9 +101,17 @@ namespace ClaudeInDocker {
       else if(log.Contains("SSH revocation"))tip="已开启 Windows 协同。请先关闭 SSH 协同再检查。";
       else if(log.Contains("Insufficient disk"))tip="磁盘空间不足，请清理 Docker 数据盘后重试。";
       else if(log.Contains("dpkg is busy"))tip="Debian 正在安装其他软件。请等待安装结束后重试。";
+      else if(log.Contains("configuration review required")||log.Contains("three-way configuration conflict")||log.Contains("binary conflict:")){
+        bool ssh=log.Contains("/etc/cid/ssh_config")||log.Contains("/etc/ssh/ssh_config.d/10-cid.conf");
+        tip=ssh?"SSH 配置与新版冲突。请核对配置内容和文件权限，再重试更新。":"系统配置与新版冲突。请在「更新与备份」预览迁移，核对本机改动。";
+      }
+      else if(log.Contains("no trusted APT solution")||log.Contains("apt-get failed"))tip="无法迁移已安装的软件。请检查 Debian 软件源和软件包依赖。";
+      else if(log.Contains("Unexpected SSH configuration permissions"))tip="新版镜像的 SSH 配置权限不正确。请重新准备更新。";
       else if(log.Contains("recover"))tip="上次切换中断。请打开「更新与备份」继续恢复。";
       else if(log.Contains("Switch refused"))tip="新版未通过检查，已恢复原环境。";
-      else if(log.Contains("signature")||log.Contains("SHA256")||log.Contains("checksum"))tip="签名或校验值异常，已停止。请核对官方软件源和系统时间。";
+      else if(Regex.IsMatch(log,@"(?i)Expired signed \w+ release"))tip="软件源签名已过期。请核对系统时间，稍后重试。";
+      else if(Regex.IsMatch(log,@"(?i)Untrusted \w+ release signature|BAD signature|NO_PUBKEY|EXPKEYSIG|BADSIG|signatures were invalid"))tip="软件源签名未通过验证，已停止安装。请检查发布者密钥。";
+      else if(Regex.IsMatch(log,@"(?i)SHA256 mismatch|No SHA256 in signed release|checksum mismatch|hash sum mismatch|Bad Claude Code manifest"))tip="下载文件或清单未通过校验，已停止安装。请重新下载。";
       else if(log.Contains("Download failed"))tip="下载失败，请检查网络和构建代理后重试。";
       else if(log.Contains("versions")||log.Contains("Version check"))tip="未能核对稳定版或软件源已变化。请重新检查更新。";
       else if(log.Contains("build failed"))tip="新版桌面准备失败，请检查网络和磁盘空间。";
@@ -240,6 +248,11 @@ namespace ClaudeInDocker {
         }
         if(preview){
           var sample=Versions(@"[{""key"":""desktop"",""current"":""19.0.0"",""latest"":""19.0.0"",""state"":""current""},{""key"":""cli"",""current"":""2.1.0"",""latest"":""2.1.1"",""state"":""update""},{""key"":""chrome"",""current"":""159.0.0"",""latest"":""159.0.0"",""state"":""current""}]");
+          const string valid="gpgv: Good signature from publisher\nSHA256 verified\n";
+          if(!Problem(valid+"CID: configuration review required: /etc/cid/ssh_config").body.Contains("SSH")||
+             !Problem(valid+"Download failed").body.Contains("下载失败")||
+             !Problem("Untrusted desktop release signature").body.Contains("签名")||
+             !Problem("SHA256 mismatch for desktop.deb").body.Contains("校验"))throw new InvalidDataException();
           if(!sample.update||NetworkReport(false,"CID_RISK dockerAPI\n").level!=2||
             NetworkReport(false,"CID_INCOMPLETE stun\n").level!=1||NetworkReport(true,"").level==0)
             throw new InvalidDataException();

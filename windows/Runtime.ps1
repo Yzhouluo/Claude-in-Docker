@@ -49,9 +49,13 @@ function Wait-CidDocker {
     throw 'DOCKER_OFFLINE'
 }
 function Test-CidSudoMode([string]$Mode){
-    if($Mode -notin 'remote','local' -or !$root){return $false}
+    if($Mode -notin 'remote','local','hostrun' -or !$root){return $false}
     $file=Join-Path $root 'local/admin.enabled'
-    return ([IO.File]::Exists($file) -and [IO.File]::ReadAllText($file).Trim() -ceq 'cid-sudo-v1')
+    if(![IO.File]::Exists($file)){return $false}
+    $grant=[IO.File]::ReadAllText($file).Trim()
+    # Existing installations never gain sudo with a Windows workspace implicitly.
+    if($Mode -eq 'hostrun'){return $grant -ceq 'cid-sudo-ssh-v1'}
+    return $grant -cin 'cid-sudo-v1','cid-sudo-ssh-v1'
 }
 function Get-CidDockerDrive {
     # Only use 9p block counts when the Docker VHD and project share a drive.

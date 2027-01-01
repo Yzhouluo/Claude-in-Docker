@@ -45,7 +45,10 @@ git diff --check
 .\tests\Test-ReleaseFiles.ps1
 .\windows\Build-Release.ps1
 python -B tests/verify_release.py
+$version = '1.13.0'
+$zip = "./dist/release/v$version/Claude-in-Docker-v$version-Windows-x64.zip"
+.\windows\Build-Standalone.ps1 -Version $version -Sha256 (Get-FileHash -LiteralPath $zip).Hash
 ```
 
 4. 检查 `dist/release/v版本号/` 中的源代码 ZIP、Windows x64 ZIP、`SHA256SUMS`、`COMMIT.txt` 和 `RELEASE.md`。Windows 包只增加 `CID-Setup.exe`。压缩包不含预构建 Docker 镜像和离线软件源。校验值针对本次构建产物，编译器时间戳可能随构建变化。
-5. 在干净路径解压 Windows 包，按安装说明复验。标签必须指向 `COMMIT.txt` 中的提交。只推送审查过的主分支与本版本标签，使用 `RELEASE.md` 作为发行说明。公开前核对草稿的附件，发布后重新下载校验。已有公开版本如需修改，请递增版本号。
+5. 在 `dist/standalone/v版本号/` 核对单文件安装器和对应的 SHA-256 文件。使用 `Setup.exe --preview` 测试安装向导，不覆盖已有安装。在干净路径解压 Windows 包，按安装说明复验。标签必须指向 `COMMIT.txt` 中的提交。只推送审查过的主分支与本版本标签，使用 `RELEASE.md` 作为发行说明。公开前核对草稿的附件，发布后重新下载校验。已有公开版本如需修改，请递增版本号。

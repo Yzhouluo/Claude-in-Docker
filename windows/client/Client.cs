@@ -15,8 +15,8 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly:AssemblyTitle("Claude-in-Docker")]
 [assembly:AssemblyProduct("Claude-in-Docker")]
 [assembly:AssemblyDescription("CǐD · 本机桌面")]
-[assembly:AssemblyVersion("1.12.0.0")]
-[assembly:AssemblyFileVersion("1.12.0.0")]
+[assembly:AssemblyVersion("1.13.0.0")]
+[assembly:AssemblyFileVersion("1.13.0.0")]
 
 namespace ClaudeInDocker {
   static class Native {
@@ -77,7 +77,7 @@ namespace ClaudeInDocker {
       retry.Anchor=AnchorStyles.None;retry.Padding=new Padding(16,6,16,6);
       retry.Click+=async delegate{await Connect();};Controls.Add(retry);retry.BringToFront();
       Shown+=async delegate {
-        MenuSetup();ClipCleanup();
+        MenuSetup();ClipCleanup();ObserveRevision();AddClipboardFormatListener(Handle);
 #if !CID_LAB
         diskTimer.Tick+=delegate{MonitorDisk();};diskTimer.Start();MonitorDisk();
         FormClosed+=delegate{diskTimer.Dispose();};
@@ -133,6 +133,7 @@ namespace ClaudeInDocker {
       Native.AppendMenu(m,0,(UIntPtr)MenuLogout,"退出登录\tCtrl+Alt+Shift+L");
     }
     protected override void WndProc(ref Message message) {
+      if(message.Msg==0x031d)ObserveRevision();
       if(message.Msg==0x001c&&message.WParam==IntPtr.Zero)BindKeys(false);
       if(message.Msg==0x0006)BindKeys((message.WParam.ToInt64()&0xffff)!=0);
       if(message.Msg==0x0312 && Enabled && GetForegroundWindow()==Handle){

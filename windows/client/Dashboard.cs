@@ -143,9 +143,18 @@ namespace ClaudeInDocker {
         var winV=new CheckBox{Text="将文字和图片加入 Win+V 历史",Checked=IncludeHistory,
           Left=16,Top=39,Width=302,Height=32,ForeColor=ink,Cursor=Cursors.Hand};
         preferences.Controls.Add(winV);
-        var rightPaste=new CheckBox{Text="右键时预载文字和图片（取消菜单也会传入）",
-          Checked=File.Exists(MenuFlag),Left=16,Top=74,Width=536,Height=33,ForeColor=ink,Cursor=Cursors.Hand,TabIndex=2};
+        var rightPaste=new CheckBox{Text="右键预载文字和图片（打开即传入）",
+          Checked=File.Exists(MenuFlag),Left=16,Top=74,Width=300,Height=33,ForeColor=ink,Cursor=Cursors.Hand,TabIndex=2};
         preferences.Controls.Add(rightPaste);
+        var clickCopy=new CheckBox{Text="同步按钮复制的文字",Checked=File.Exists(ClickFlag),
+          Left=322,Top=74,Width=234,Height=33,ForeColor=ink,Cursor=Cursors.Hand,TabIndex=3};
+        preferences.Controls.Add(clickCopy);
+        bool savingClick=false;
+        clickCopy.CheckedChanged+=delegate{
+          if(preview||savingClick)return;
+          try{SaveClipOption(ClickFlag,clickCopy.Checked);}
+          catch{savingClick=true;clickCopy.Checked=File.Exists(ClickFlag);savingClick=false;info.Text="无法保存按钮复制设置。";info.ForeColor=Color.Firebrick;}
+        };
         bool savingPaste=false;
         rightPaste.CheckedChanged+=delegate{
           if(preview||savingPaste)return;

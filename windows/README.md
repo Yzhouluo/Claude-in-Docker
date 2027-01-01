@@ -4,7 +4,7 @@
 
 ## 验证下载
 
-**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.12.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.12.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
+**单文件安装**　从同一版本下载 [Setup.exe](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.13.0/Setup.exe) 和 [Setup.exe.sha256](https://github.com/Yzhouluo/Claude-in-Docker/releases/download/v1.13.0/Setup.exe.sha256)。在下载目录打开 PowerShell，核验成功后启动向导。
 
 ~~~powershell
 $expected = ((Get-Content -Raw ./Setup.exe.sha256).Trim() -split '\s+')[0]
@@ -121,9 +121,11 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 ### 升级整个 CǐD 版本
 
+**升级到 1.13.0** 请更新完整目录并重建桌面镜像。保留 `local/hostrun/`，新版本在这里单独保存主机和项目授权。已有 `cid-sudo-v1` 设置不会自动启用 SSH 模式下的免密 sudo。需要同时使用时，请参阅[容器内管理权限](../docs/control.md#容器内管理权限)。如果更新报告 SSH 配置冲突，请先核对两份配置和文件权限，不要删除授权记录或关闭安全检查。
+
 **升级到 1.12.0** 请按下方步骤更新原目录、桌面镜像和 Windows 客户端。不要遗漏 `compose.work.yaml`、`windows/Projects.ps1` 和配套授权文件。保留 `local/hostrun` 下的配对与项目授权记录。旧版已配对用户首次保存项目权限或重新配对时会初始化策略，需要管理员确认。建议升级后在「SSH 宿主机」中核对默认项目权限。
 
-在「桌面」勾选「右键时预载文字和图片」即可在 Debian 右键粘贴 Windows 新内容。文件使用 Ctrl+V，浏览器版仍为每批 8 MiB。详见[剪贴板使用方法](../docs/control.md#快捷剪贴板)。
+在「桌面」开启「右键预载文字和图片」即可在 Debian 右键粘贴 Windows 新内容。开启「同步按钮复制的文字」后，应用内单击复制的普通文字也会传入 Windows。文件使用 Ctrl+V，浏览器版仍为每批 8 MiB。详见[剪贴板使用方法](../docs/control.md#快捷剪贴板)。
 
 **升级到 1.11.0** 请按下方步骤完整升级。仅更新 Windows 客户端不会安装时区脚本和列表。升级沿用原有 CID_TZ，未配置时使用 UTC。
 
@@ -156,11 +158,20 @@ Set-Location -LiteralPath C:\Apps\Claude-in-Docker
 
 Windows 工作账户默认关闭。请按需开启。第一次配对需要可用的 Windows OpenSSH Server、公钥身份验证、PowerShell 和管理员确认。协同使用固定的 Windows 主机网关 `192.168.65.254` 与回环来源限制，不应为此开放公网 SSH。
 
-1. 在 **SSH 宿主机** 阅读授权范围，保存工作后开启，也可执行 `.\cid.cmd hostrun pair`。配对需要管理员确认。首次配置公网转发前请关闭 SSH，配置公网密码和验证器后可以联用。联用时桌面不提供 sudo。所有已登录的远程用户和桌面程序都能以工作账户在 Windows 执行命令。
+1. 在 **SSH 宿主机** 阅读授权范围，保存工作后开启，也可执行 `.\cid.cmd hostrun pair`。配对需要管理员确认。首次配置公网转发前请关闭 SSH，配置公网密码和验证器后可以联用。公网与 SSH 联用时桌面不提供 sudo。仅本机 SSH 支持[单独授权 sudo](../docs/control.md#容器内管理权限)。所有已登录的远程用户和桌面程序都能以工作账户在 Windows 执行命令。
 2. 使用 ssh host-windows 打开交互式 PowerShell，或用 sftp host-windows 管理文件。详见 Debian 桌面《Windows SSH 使用说明》。在 Linux 终端执行 `hostrun --check`。再按需运行 `hostrun '(Get-Location).Path'`。默认共享目录为 `/workspace/code`，对应 `C:\CIDWork\code`。`hostrun -C <目录>` 只接受共享范围内的路径。也支持 `-d`、`--ls`、`--log` 和 `--kill`。
 3. 在同一页面关闭或执行 `.\cid.cmd hostrun revoke`，停止工作账户任务并撤销授权。公网转发保持原状态。
 
 工作账户 `cid_hostrun` 没有管理员权限。单独的出站防火墙规则限制其对外连接。SSH 主机公钥固定，拒绝端口转发。配对脚本检查本安装目录和已存在的 `C:\Projects\goldcage` 目录是否拒绝该工作账户 SID。若旧目录尚未保护，会保持账户禁用。仅在你拥有该目录并接受为此账户添加拒绝规则时，在 PowerShell 7 运行 `.\windows\Prepare-Worker.ps1 -Action test -ProtectExistingGoldCage`，等待测试账户撤销后再配对。Windows 仍会依据实际 ACL 决定其他本机资源的读写范围。
+
+### 授权主机
+
+1. 用自己的 Windows 账户连接目标 IPv4 地址和端口。先与管理员核对公钥指纹，再接受并保存到 `%USERPROFILE%\.ssh\known_hosts`。
+2. 开启 **SSH 宿主机**，选择 **授权主机 → 添加主机**，填写单个 IPv4、端口和默认用户名。保存工作，确认授权和管理员提示。
+3. 点击 **测试连接** 核对主机公钥和 SSH 服务，再点 **复制命令**。在 Debian 终端执行 `ssh host-windows`，进入 PowerShell 后粘贴命令，例如 `ssh developer@192.0.2.10`。其他端口可用 `ssh -p 2222 developer@192.0.2.10`。请替换示例地址。仅在目标提示时输入密码，依次执行两次 `exit` 可逐级返回。
+4. 在列表选择已有主机，可以修改、暂停、恢复或移除。更改授权会断开工作账户的所有会话和任务。若公钥变化，请先独立核实服务器身份，再更新 Windows 记录并重新保存。
+
+最多保存 32 项，不接受域名、网段或通配符。授权仅允许工作账户的系统 OpenSSH 客户端连接指定 IPv4 和 TCP 端口。用户名用于生成命令，目标服务器决定登录权限。Debian 不能直接连接该局域网目标。第一跳仍禁止 `ssh -J`、代理转发和端口转发。
 
 ### 项目权限
 
